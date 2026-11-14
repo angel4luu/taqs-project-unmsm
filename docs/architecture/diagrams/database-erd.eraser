@@ -1,0 +1,106 @@
+// Eraser.io: Entity Relationship Diagram
+// Paste into a new "Entity Relationship" diagram in the Eraser workspace.
+// Export as PNG → docs/architecture/diagrams/database-erd.png
+// MVP conceptual model (7 tables). Final columns are defined in each feature's data-model.md.
+// Enums kept in code (TextChoices): Stage, Channel, LossReason.
+
+title Modelo de datos (MVP): CRM de Admisión Posgrado FISI
+notation crows-foot
+colorMode pastel
+styleMode shadow
+typeface clean
+
+// accounts (Django built-in user + groups Director / Personal UPG)
+users [icon: user, color: gray] {
+  id int pk
+  username string
+  email string
+  first_name string
+  last_name string
+  is_active bool
+}
+
+// catalog
+programs [icon: book, color: blue] {
+  id int pk
+  code string
+  name string
+  degree string
+  brochure_url string
+  active bool
+}
+
+admission_cycles [icon: calendar, color: blue] {
+  id int pk
+  code string
+  registration_opens date
+  registration_closes date
+  is_current bool
+}
+
+// leads
+prospects [icon: user-plus, color: orange] {
+  id uuid pk
+  first_name string
+  last_name string
+  email_normalized string
+  phone_e164 string
+  document_type string
+  document_number string
+  consent_at timestamp
+  consent_text_version string
+  consent_source string
+  promo_opt_in bool
+  anonymized_at timestamp
+  created_at timestamp
+}
+
+leads [icon: target, color: orange] {
+  id uuid pk
+  public_reference string
+  prospect_id uuid
+  program_id int
+  admission_cycle_id int
+  stage string
+  channel string
+  channel_detail string
+  utm_source string
+  utm_medium string
+  utm_campaign string
+  created_via string
+  assigned_to_id int
+  first_contacted_at timestamp
+  last_activity_at timestamp
+  confirmation_sent_at timestamp
+  created_at timestamp
+}
+
+stage_transitions [icon: git-commit, color: orange] {
+  id int pk
+  lead_id uuid
+  from_stage string
+  to_stage string
+  loss_reason string
+  comment string
+  is_correction bool
+  actor_id int
+  created_at timestamp
+}
+
+follow_up_notes [icon: message-square, color: orange] {
+  id int pk
+  lead_id uuid
+  kind string
+  body text
+  author_id int
+  created_at timestamp
+}
+
+leads.prospect_id > prospects.id
+leads.program_id > programs.id
+leads.admission_cycle_id > admission_cycles.id
+leads.assigned_to_id > users.id
+stage_transitions.lead_id > leads.id
+stage_transitions.actor_id > users.id
+follow_up_notes.lead_id > leads.id
+follow_up_notes.author_id > users.id

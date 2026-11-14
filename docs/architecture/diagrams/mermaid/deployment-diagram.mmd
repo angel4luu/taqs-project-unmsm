@@ -1,0 +1,35 @@
+flowchart LR
+    br(["Navegador"])
+    subgraph gh["GitHub"]
+      rf["Repo frontend"]
+      rb["Repo backend"]
+      ga["GitHub Actions<br/>CI · CD"]
+    end
+    subgraph vc["Vercel"]
+      nx["Sitio público<br/>Next.js"]
+    end
+    subgraph gcp["Google Cloud · southamerica-west1 · staging"]
+      run["Cloud Run<br/>crm-backend-stg"]
+      jobs["Cloud Run jobs<br/>migrate · reminders · retry"]
+      sch["Cloud Scheduler"]
+      sql[("Cloud SQL<br/>PostgreSQL 16 · demo")]
+      sm["Secret Manager"]
+      ar["Artifact Registry"]
+    end
+    ts["Cloudflare Turnstile"]
+    mail["Proveedor de correo"]
+    rf -- "Git" --> nx
+    rb --> ga
+    ga -- "imagen" --> ar
+    ga -- "deploy (WIF)" --> run
+    ar --> run
+    ar --> jobs
+    br -- HTTPS --> nx
+    br -- "HTTPS/JSON /api/v1<br/>HTTPS /gestion" --> run
+    run -- "socket Unix" --> sql
+    jobs --> sql
+    sch -- cron --> jobs
+    sm -. env .-> run
+    run -- siteverify --> ts
+    run -- SMTP/TLS --> mail
+    jobs -- SMTP/TLS --> mail

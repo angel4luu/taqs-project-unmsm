@@ -1,0 +1,36 @@
+// Eraser.io: Flow Chart
+// Paste into a new "Flow Chart" diagram in the Eraser workspace.
+// Export as PNG → docs/architecture/diagrams/layers.png
+// Architectural style: modular monolith (Django) with a service layer (ADR-0001).
+
+title Estilo arquitectónico: monolito modular con capa de servicios
+direction down
+colorMode pastel
+styleMode shadow
+typeface clean
+
+Adaptadores (delgados) [color: blue] {
+  API REST pública [icon: globe, label: "API REST pública · DRF views + serializers"]
+  Django admin [icon: layout, label: "Django admin · Kanban y reportes"]
+  Comandos de gestión [icon: terminal, label: "Comandos de gestión · importación, recordatorios"]
+}
+
+Dominio [color: orange] {
+  services [icon: settings, label: "services.py · escrituras y reglas de negocio"]
+  selectors [icon: search, label: "selectors.py · consultas"]
+}
+
+Modelos [color: green] {
+  models [icon: box, label: "models.py · datos e invariantes"]
+}
+
+PostgreSQL [shape: cylinder, icon: postgres, color: gray]
+
+API REST pública > services
+Django admin > services
+Comandos de gestión > services
+API REST pública > selectors
+Django admin > selectors
+services > models
+selectors > models
+models > PostgreSQL: Django ORM

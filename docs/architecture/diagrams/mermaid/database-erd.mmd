@@ -1,0 +1,35 @@
+erDiagram
+    prospects ||--o{ leads : tiene
+    programs ||--o{ leads : ""
+    admission_cycles ||--o{ leads : ""
+    leads ||--o{ stage_transitions : historial
+    leads ||--o{ follow_up_notes : bitacora
+    users ||--o{ leads : responsable
+    users ||--o{ stage_transitions : actor
+    users ||--o{ follow_up_notes : autor
+    prospects { uuid id PK
+      string email_normalized
+      string phone_e164
+      timestamp consent_at
+      string consent_text_version
+      bool promo_opt_in }
+    leads { uuid id PK
+      string stage
+      string channel
+      string utm_campaign
+      timestamp confirmation_sent_at }
+    stage_transitions { int id PK
+      string from_stage
+      string to_stage
+      string loss_reason }
+    follow_up_notes { int id PK
+      string kind
+      text body }
+    programs { int id PK
+      string code
+      string name }
+    admission_cycles { int id PK
+      string code
+      bool is_current }
+    users { int id PK
+      string username }

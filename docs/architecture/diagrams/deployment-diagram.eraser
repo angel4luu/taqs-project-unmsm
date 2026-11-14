@@ -1,0 +1,58 @@
+// Eraser.io: Cloud Architecture Diagram (deployment view, MVP)
+// Paste into a new "Cloud Architecture" diagram in the Eraser workspace.
+// Export as PNG → docs/architecture/diagrams/deployment-diagram.png
+
+title Diagrama de despliegue: MVP (GCP staging + Vercel)
+direction right
+colorMode pastel
+styleMode shadow
+typeface clean
+
+Navegador [icon: globe, label: "Navegador · interesados y personal UPG"]
+
+GitHub [icon: github, color: gray] {
+  Repo frontend [icon: git-branch]
+  Repo backend [icon: git-branch]
+  GitHub Actions [icon: github-actions, label: "GitHub Actions · CI en cada PR, CD a staging"]
+}
+
+Vercel [icon: vercel, color: black] {
+  Sitio Next.js [icon: nextjs, label: "Sitio público · Next.js"]
+}
+
+Google Cloud southamerica-west1 staging [icon: google-cloud, color: orange] {
+  Cloud Run service [icon: gcp-cloud-run, label: "Cloud Run · crm-backend-stg (web)"]
+  Cloud Run jobs [icon: gcp-cloud-run, label: "Cloud Run jobs · migrate, reminders, retry-emails"]
+  Cloud Scheduler [icon: gcp-cloud-scheduler]
+  Cloud SQL [icon: gcp-cloud-sql, label: "Cloud SQL · PostgreSQL 16 (crm-stg, datos demo)"]
+  Secret Manager [icon: gcp-secret-manager]
+  Artifact Registry [icon: gcp-artifact-registry]
+  Cloud Logging [icon: gcp-cloud-logging]
+}
+
+Cloudflare [icon: cloudflare, color: yellow] {
+  Turnstile [icon: shield]
+}
+
+Proveedor de correo [icon: mail]
+
+Repo frontend > Sitio Next.js: integración Git de Vercel
+Repo backend > GitHub Actions
+GitHub Actions > Artifact Registry: push imagen Docker
+GitHub Actions > Cloud Run service: deploy (Workload Identity Federation)
+Artifact Registry > Cloud Run service: imagen
+Artifact Registry > Cloud Run jobs: imagen
+
+Navegador > Sitio Next.js: HTTPS
+Navegador > Cloud Run service: HTTPS/JSON /api/v1 · HTTPS /gestion (admin)
+Navegador > Turnstile: widget
+
+Cloud Run service > Cloud SQL: socket Unix (conector Cloud SQL)
+Cloud Run jobs > Cloud SQL: socket Unix
+Cloud Scheduler > Cloud Run jobs: cron America/Lima
+Secret Manager --> Cloud Run service: variables de entorno
+Secret Manager --> Cloud Run jobs: variables de entorno
+Cloud Run service --> Cloud Logging: logs JSON
+Cloud Run service > Turnstile: siteverify
+Cloud Run service > Proveedor de correo: SMTP/TLS
+Cloud Run jobs > Proveedor de correo: SMTP/TLS

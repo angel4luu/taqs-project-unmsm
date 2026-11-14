@@ -1,0 +1,20 @@
+flowchart TB
+    subgraph adapt["Adaptadores (delgados)"]
+      api["API REST pública<br/>DRF views + serializers"]
+      adm["Django admin<br/>Kanban · reportes"]
+      cmd["Comandos de gestión<br/>import · reminders"]
+    end
+    subgraph dom["Dominio"]
+      svc["services.py<br/>escrituras + reglas de negocio"]
+      sel["selectors.py<br/>consultas"]
+    end
+    mdl["models.py<br/>datos + invariantes"]
+    pg[("PostgreSQL")]
+    api --> svc
+    adm --> svc
+    cmd --> svc
+    api --> sel
+    adm --> sel
+    svc --> mdl
+    sel --> mdl
+    mdl --> pg

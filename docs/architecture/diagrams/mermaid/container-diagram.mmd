@@ -1,0 +1,28 @@
+flowchart LR
+    int(["Interesado"])
+    upg(["Personal UPG"])
+    dir(["Director de Posgrado"])
+    subgraph crm["CRM de Admisión (límite del sistema)"]
+      subgraph sfe["Servidor frontend · Node.js (Vercel)"]
+        fe["<b>Sitio público de registro</b><br/>Next.js · React · TypeScript"]
+      end
+      subgraph sbe["Servidor backend · Python 3.12 (Cloud Run)"]
+        web["<b>Aplicación web</b><br/>Django 5.2 · DRF · gunicorn<br/>API REST + Django admin"]
+        jobs["<b>Tareas programadas</b><br/>comandos de gestión de Django"]
+      end
+      subgraph sdb["Servidor de base de datos (Cloud SQL)"]
+        db[("<b>Base de datos</b><br/>PostgreSQL 16")]
+      end
+    end
+    ts["Cloudflare Turnstile"]
+    mail["Proveedor de correo"]
+    int -- "HTTPS" --> fe
+    fe -- "REST/JSON · HTTPS<br/>OpenAPI 3" --> web
+    fe -. "widget" .-> ts
+    upg -- "Django admin<br/>HTTPS · sesión" --> web
+    dir -- "reportes · CSV<br/>HTTPS · sesión" --> web
+    web -- "siteverify · HTTPS" --> ts
+    web -- "SQL · Django ORM" --> db
+    jobs -- "SQL · Django ORM" --> db
+    web -- "SMTP/TLS" --> mail
+    jobs -- "SMTP/TLS" --> mail

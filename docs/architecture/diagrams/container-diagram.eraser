@@ -1,0 +1,47 @@
+// Eraser.io: Cloud Architecture Diagram (used to draw a C4 level-2 container diagram)
+// Paste into a new "Cloud Architecture" diagram in the Eraser workspace.
+// Export as PNG → docs/architecture/diagrams/container-diagram.png
+// C4 "container" = a separately running application or data store (not a Docker container).
+
+title Diagrama de contenedores (C4 nivel 2): CRM de Admisión Posgrado FISI
+direction right
+colorMode pastel
+styleMode shadow
+typeface clean
+
+Personas [color: gray] {
+  Interesado [icon: user]
+  Personal UPG [icon: users]
+  Director de Posgrado [icon: user-check]
+}
+
+CRM de Admisión [color: blue] {
+  Servidor frontend [icon: server, color: lightblue, label: "Servidor frontend · Node.js (Vercel)"] {
+    Sitio público [icon: nextjs, label: "Sitio público de registro · Next.js (React, TypeScript)"]
+  }
+  Servidor backend [icon: server, color: green, label: "Servidor backend · Python 3.12 (Cloud Run)"] {
+    Backend web [icon: django, label: "Aplicación web · Django 5.2, DRF, gunicorn · API REST + Django admin"]
+    Tareas programadas [icon: clock, label: "Tareas programadas · comandos de gestión de Django"]
+  }
+  Servidor de base de datos [icon: database, color: orange, label: "Servidor de base de datos (Cloud SQL)"] {
+    Base de datos [icon: postgres, label: "Base de datos · PostgreSQL 16"]
+  }
+}
+
+Sistemas externos [color: green] {
+  Cloudflare Turnstile [icon: cloudflare]
+  Proveedor de correo [icon: mail, label: "Proveedor de correo · SMTP"]
+}
+
+Interesado > Sitio público: usa [HTTPS]
+Sitio público > Cloudflare Turnstile: widget anti-bots [HTTPS]
+Sitio público > Backend web: registro y catálogos [HTTPS · REST/JSON · OpenAPI 3]
+Personal UPG > Backend web: Kanban, notas, alta manual [HTTPS · HTML · sesión]
+Director de Posgrado > Backend web: reportes y CSV [HTTPS · HTML · sesión]
+Backend web > Cloudflare Turnstile: siteverify [HTTPS/JSON]
+Backend web > Base de datos: lee y escribe [SQL · Django ORM · psycopg 3]
+Tareas programadas > Base de datos: lee y escribe [SQL · Django ORM]
+Backend web > Proveedor de correo: correo de confirmación [SMTP/TLS]
+Tareas programadas > Proveedor de correo: recordatorios y reintentos [SMTP/TLS]
+Proveedor de correo > Interesado: confirmación
+Proveedor de correo > Personal UPG: resumen diario

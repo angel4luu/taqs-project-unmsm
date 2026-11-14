@@ -1,0 +1,21 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Nuevo
+    Nuevo --> Contactado
+    Contactado --> EnSeguimiento
+    Contactado --> Inscrito
+    EnSeguimiento --> Inscrito
+    Inscrito --> Examen
+    Examen --> Entrevista
+    Entrevista --> Admitido
+    Admitido --> [*]
+    Nuevo --> NoConvertido
+    Contactado --> NoConvertido
+    EnSeguimiento --> NoConvertido
+    Inscrito --> NoConvertido
+    Examen --> NoConvertido
+    Entrevista --> NoConvertido
+    NoConvertido --> EnSeguimiento : reabrir
+    EnSeguimiento : En seguimiento
+    Inscrito : Inscrito (postulante)
+    NoConvertido : No convertido (requiere motivo)
