@@ -1,0 +1,37 @@
+# Claude Code: share skills/settings, keep personal overrides local
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Django
+staticfiles/
+media/
+*.sqlite3
+local_settings.py
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*-credentials.json
+service-account*.json
+
+# Testing / tooling
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+.cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
