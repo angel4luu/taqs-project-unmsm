@@ -133,7 +133,7 @@ Every error response, including DRF validation errors, uses this envelope. One c
     ([ADR-0006](../adr/0006-public-endpoint-protection.md))
   - be throttled per IP (initially `10/hour` and `3/minute`, tunable through env vars)
   - validate and limit input sizes (names ≤ 100 chars, request body ≤ 10 KB)
-- The public **chat** endpoint (feature 002) is throttled per IP (an initial limit is set in 002's plan), its messages are never logged, and it never receives lead data.
+- The public **chat** endpoint (feature 006) is throttled per IP (an initial limit is set in 006's plan), its messages are never logged, and it never receives lead data.
 - Public read endpoints (catalogs) are throttled more generously (`120/minute`) and may be cached
   (`Cache-Control: public, max-age=300`).
 - Never log request bodies of public endpoints, since they contain personal data.
@@ -164,7 +164,7 @@ each feature's `contracts/openapi.yaml`.
 | GET | `/api/v1/ia/predictions/` | staff | Application probability per open lead, plus a cycle forecast | 002 |
 | GET | `/api/v1/ia/model/` | staff | Model card: metrics, ROC, comparison, coefficients | 002 |
 | GET | `/api/v1/reports/overview/` | staff | Per-cycle history and current-cycle projection | 002 |
-| POST | `/api/v1/ia/chat/` | public, throttled | Admission assistant (FAQ fallback; LLM pending decision) | 002 |
+| POST | `/api/v1/ia/chat/` | public, throttled | Admission assistant (language model with FAQ fallback, ADR pending) | 006 |
 
 Public catalog endpoints (`/programs/`, `/admission-cycles/current/`, `/channels/`) are deferred
 until the frontend consumes them.

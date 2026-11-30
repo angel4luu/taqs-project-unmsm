@@ -40,10 +40,10 @@ Delivered in reviewable increments.
   - `GET /ia/predictions/` and `GET /ia/model/`
 - `reporting`: `GET /reports/overview/` (per-cycle history and projection). These are the tested,
   server-side indicators.
-- `POST /ia/chat/`: FAQ answers first. Using an LLM provider needs a decision (personal data, Ley
-  29733 transfers abroad, cost, abuse) recorded in an ADR.
-- Training data: synthetic data calibrated on UPG figures until the Excel import (004) provides
-  2025 data.
+- Training data: three synthetic past cycles stored as demo leads, calibrated on UPG figures,
+  until the Excel import (004) provides 2025 data (then retrain).
+- The public chat assistant moved to **006** (split 2026-11-30). Spec:
+  [`specs/002-ia-analytics/`](../../specs/002-ia-analytics/spec.md).
 - New dependencies: scikit-learn (and numpy), justified in its plan.
 - **Done when:** the "IA y Analítica" page and the probability column work against the API.
 
@@ -81,6 +81,17 @@ Delivered in reviewable increments.
 - **Done when:** the full flow (public form → portal Kanban → IA y Analítica) is demoed on Render
   staging, and UPG staff have been trained on it.
 
+## 006-admission-assistant (Sprint 3, after its ADR)
+
+- Public `POST /ia/chat/` used by the landing page's chat widget: a language model answers from
+  public UPG information only, with the frequent-question rules as fallback.
+- Needs a **constitution amendment** (public endpoints beyond registration) and an **ADR** for the
+  language model: provider, cost cap, abuse limits, Ley 29733 (transfer abroad of what visitors
+  type), notice to visitors.
+- Independent of lead data; only reads the program catalog.
+- **Done when:** the landing page assistant answers through the API, throttled, with nothing
+  logged or stored.
+
 ---
 
 ## Deferred after the MVP (explicitly out of scope)
@@ -106,11 +117,14 @@ flowchart LR
     f002 --> f005[005 MVP staging release]
     f003 --> f005
     f004 --> f005
+    f001 -. "catalog only" .-> f006[006 admission assistant]
+    f006 --> f005
 ```
 
 - Within 001, US1 and US2 can run in parallel after the foundational phase. US3 and US4 share the
   `leads` app, so plan them as one sprint.
 - 003's email adapter can be built in parallel with 001's US3 and US4.
 - 002 can start on synthetic data before 004 lands.
+- 006 is independent of 001's lead work, but waits for its ADR and the constitution amendment.
 - The frontend's only required change (the Turnstile widget) should land in Sprint 1, together
   with US1.

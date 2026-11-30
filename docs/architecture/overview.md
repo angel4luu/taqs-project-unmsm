@@ -28,7 +28,7 @@ and the Director can make decisions from data.
 | Public REST API used by the public registration form (frontend repo) | Public registration UI and **staff portal UI** (frontend repo, [ADR-0009](../adr/0009-frontend-staff-portal.md)) |
 | Data model and business rules for prospects, leads and the funnel | WhatsApp Business API / chatbot integration |
 | **Staff REST API** (JWT, [ADR-0010](../adr/0010-staff-api-jwt.md)) used by the frontend staff portal: lead list, Kanban moves, notes, follow-up dates, manual entry | Meta Lead Ads webhook |
-| IA and analytics API (feature 002): application-probability predictions, model metrics, per-cycle reports, chat assistant. Django admin for superusers and catalogs | Server-side dashboard (the portal computes it from the lead list) |
+| IA and analytics API (feature 002): application-probability predictions, model metrics, per-cycle reports (feature 002); public admission assistant (feature 006). Django admin for superusers and catalogs | Server-side dashboard (the portal computes it from the lead list) |
 | Confirmation email to prospects; reminder digests to staff | Payments, exams, enrollment (*matrícula*) |
 | Excel import of the 2025 historical data | Integration with institutional systems (SUM, etc.) |
 | Local Docker Compose environment for backend and frontend developers; a single **Render staging** deployment with demo data at the end of the MVP ([ADR-0011](../adr/0011-hosting-render.md)) | A **production** environment with real data |
@@ -139,7 +139,7 @@ apps/
                             #   Excel import command
   notifications/            # email adapter, templates, confirmation retry + reminder digest commands
   reporting/                # indicator queries, per-cycle reports API (feature 002)
-  ia/                       # feature 002: features, training command, predictions, model metrics, chat
+  ia/                       # features 002 and 006: features, training command, predictions, model metrics, chat
 tests/                      # optional cross-app/E2E tests; unit tests live in apps/<app>/tests/
 ```
 
