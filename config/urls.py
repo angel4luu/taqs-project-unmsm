@@ -10,6 +10,7 @@ from apps.core.exceptions import NOT_FOUND, SERVER_ERROR, error_json
 
 # Each app adds its routes here.
 api_v1_patterns = [
+    path("", include("apps.accounts.api.urls")),
     path("", include("apps.intake.api.urls")),
 ]
 

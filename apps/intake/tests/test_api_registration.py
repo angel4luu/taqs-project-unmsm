@@ -292,7 +292,8 @@ def test_eleventh_request_in_an_hour_is_throttled(post, settings):
 
 
 def test_default_throttle_rates(settings):
-    assert settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] == {
+    rates = settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+    assert {scope: rate for scope, rate in rates.items() if scope.startswith("registration")} == {
         "registration_burst": "3/min",
         "registration_sustained": "10/hour",
         "registration_staff": "120/min",

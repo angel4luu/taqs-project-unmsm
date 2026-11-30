@@ -1,5 +1,6 @@
 """Settings shared by every environment. Values come from environment variables (12-factor)."""
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -37,11 +38,12 @@ MIDDLEWARE = [
     "apps.core.middleware.RequestIDMiddleware",
     "apps.core.logging.AccessLogMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # Before anything that can answer by itself, so those responses carry CORS headers too.
+    "corsheaders.middleware.CorsMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.gzip.GZipMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
-    # After CommonMiddleware, so the CORS middleware (placed before it) covers its response.
     "apps.core.middleware.BodySizeLimitMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -104,7 +106,7 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 10240
 REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_PERMISSION_CLASSES": ["apps.core.permissions.IsStaffRole"],
     # The backend renders no HTML of its own, so there is no browsable API.
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -116,8 +118,26 @@ REST_FRAMEWORK = {
         "registration_sustained": env("THROTTLE_REGISTRATION_SUSTAINED", default="10/hour"),
         # Signed-in users, per account.
         "registration_staff": env("THROTTLE_REGISTRATION_STAFF", default="120/min"),
+        # Staff sign-in: per client IP and per account (FR-012).
+        "login": env("THROTTLE_LOGIN", default="5/min"),
+        "login_account": env("THROTTLE_LOGIN_ACCOUNT", default="10/hour"),
     },
 }
+
+# One access token per shift, with no refresh, rotation or blacklist (ADR-0010).
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(hours=8),
+    "USER_ID_FIELD": "id",
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "UPDATE_LAST_LOGIN": True,
+}
+
+# Only the API is called cross-origin, with bearer tokens and never cookies (R14).
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
+CORS_ALLOWED_ORIGIN_REGEXES = env.list("CORS_ALLOWED_ORIGIN_REGEXES", default=[])
+CORS_ALLOW_METHODS = ["GET", "POST", "PATCH", "OPTIONS"]
+CORS_ALLOW_CREDENTIALS = False
+CORS_URLS_REGEX = r"^/api/.*$"
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Posgrado FISI Admissions CRM API",
@@ -157,6 +177,8 @@ LOGGING = {
 }
 
 # Project settings
+# `core` imports no other app, so its permission reaches the role rules through this path.
+STAFF_ROLE_RESOLVER = "apps.accounts.services.role_for"
 CONSENT_TEXT_VERSION = env("CONSENT_TEXT_VERSION", default="v1-2026-11")
 PLACEHOLDER_EMAIL_DOMAIN = env("PLACEHOLDER_EMAIL_DOMAIN", default="sin-correo.local")
 TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
