@@ -30,7 +30,7 @@ docker compose exec web uv run ruff check . && docker compose exec web uv run ru
 docker compose exec web uv run pytest --cov
 docker compose exec web uv run python manage.py makemigrations --check --dry-run
 docker compose exec web uv run python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yaml
-DJANGO_SETTINGS_MODULE=config.settings.production docker compose exec web uv run python manage.py check --deploy
+docker compose exec -e DJANGO_SETTINGS_MODULE=config.settings.production web uv run python manage.py check --deploy
 ```
 
 **Expected:** everything passes. Coverage of `apps/leads` and `apps/intake` is at least 80%. The

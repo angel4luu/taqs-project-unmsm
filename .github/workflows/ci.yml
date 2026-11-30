@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: crm
+          POSTGRES_PASSWORD: crm
+          POSTGRES_DB: crm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U crm -d crm"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    # Throwaway values for CI only.
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DJANGO_SECRET_KEY: ci-only-throwaway-key-0123456789-abcdefghijklmnopqrstuvwxyz
+      DATABASE_URL: postgres://crm:crm@localhost:5432/crm
+      ALLOWED_HOSTS: localhost
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "0.13.10"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format
+        run: uv run ruff format --check .
+
+      - name: Tests
+        run: uv run pytest --cov=apps
+
+      - name: Coverage of domain apps (at least 80%)
+        run: >-
+          uv run coverage report --fail-under=80
+          --include="apps/*" --omit="*/migrations/*,*/tests/*"
+
+      - name: Missing migrations
+        run: uv run python manage.py makemigrations --check --dry-run
+
+      - name: OpenAPI schema
+        run: uv run python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yaml
+
+      - name: Deployment checks
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.production
+        run: uv run python manage.py check --deploy

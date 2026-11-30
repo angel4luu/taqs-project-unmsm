@@ -154,8 +154,8 @@ tests/
 
 | Phase | Content | Exit check (quickstart) |
 |---|---|---|
-| Setup | uv project, ruff, pre-commit, Dockerfile, compose, start script, `.env.example`, CI | §1 health, §2 gates |
-| Foundational | core (envelope, request ID, logging, health), accounts.User + groups, catalog + seed migration, schema/docs, contract-inclusion test, admin | Swagger lists the contract paths |
+| Setup | uv project, ruff, pre-commit, settings, `core.TimeStampedModel`, `accounts.User`, Dockerfile, compose, start script, `.env.example`, CI, smoke test | Phase 1 checkpoint, §2 gates |
+| Foundational | core (envelope, request ID, logging, health), accounts groups + roles, catalog + seed migration, schema/docs, contract-inclusion test, admin | Swagger lists the contract paths |
 | US1 (P1) | normalization, `register_lead` (dedup, consent, public id), Turnstile, throttles, registration view (anonymous path) | S1–S1g |
 | US2 (P1) | token view (frontend payload, role), login throttles, JWT auth defaults, CORS | S2 |
 | US3 (P2) | domain transitions, `change_stage`, selectors + Lead serializer, list and stage views, quick-add branch, `seed_demo_data` | S3a–S3g |
