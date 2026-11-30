@@ -136,10 +136,15 @@ git clone git@github.com:angel4luu/taqs-project-unmsm.git && cd taqs-project-unm
 git checkout 001-frontend-integration-api
 ```
 
-You need Docker + Docker Compose, [uv](https://docs.astral.sh/uv/) with Python 3.12, and
-[Claude Code](https://docs.claude.com/en/docs/claude-code) (CLI or the VS Code extension). The
-Spec Kit commands are already in the repo as skills under `.claude/skills/`, so nothing else needs
-installing.
+You need Docker + Docker Compose and [uv](https://docs.astral.sh/uv/) with Python 3.12. For the
+AI assistant, pick one:
+
+- **Claude Code** (CLI or VS Code extension): the Spec Kit commands are already in the repo under
+  `.claude/skills/`, so nothing else needs installing. Follow step 3A.
+- **Any other coding assistant** (GitHub Copilot agent mode, Cursor, Windsurf, Codex, Gemini CLI,
+  or Claude Code without using the commands): no Spec Kit needed. Follow step 3B with a plain
+  prompt. Use a tool that can read and edit files in the repo; a web chat that can't see the files
+  won't work well.
 
 ### 2. Read first (15 minutes)
 
@@ -152,7 +157,7 @@ installing.
 4. [`contracts/openapi.yaml`](specs/001-frontend-integration-api/contracts/openapi.yaml): the API
    the frontend already speaks. **Do not change it** without the frontend team's approval.
 
-### 3. Run the tasks with Claude Code
+### 3A. Run the tasks with Claude Code and Spec Kit
 
 Open Claude Code at the repository root and run one phase at a time:
 
@@ -183,7 +188,58 @@ Then, after reviewing and committing:
   compares the code with the spec and appends the missing work to `tasks.md`. Run
   `/speckit-analyze` again whenever you edit the spec, plan or tasks.
 
-Without Claude Code, work through `tasks.md` by hand in the same order and tick each checkbox.
+### 3B. Run the tasks with any AI assistant (plain prompt)
+
+Open the repository in your assistant's agent mode, on branch `001-frontend-integration-api`.
+Copy the prompt below, replace the phase line with the phase you're doing, and send it. Do one
+phase per conversation, review and commit, then start a new conversation for the next phase. The
+phase table, independence of US1/US2, checkpoints and commit advice from 3A all apply.
+
+````text
+You are implementing feature 001 (Frontend Integration API) of a Django 5.2 + DRF backend. The
+task list in specs/001-frontend-integration-api/tasks.md is the plan you must execute.
+
+PHASE TO IMPLEMENT NOW: Phase 1 (Setup), tasks T001–T010
+(other phases: Phase 2 Foundational T011–T032, Phase 3 US1 T033–T044, Phase 4 US2 T045–T053,
+Phase 5 US3 T054–T067, Phase 6 US4 T068–T072, Phase 7 Polish T073–T081)
+
+Before writing any code, read these files completely:
+1. .specify/memory/constitution.md           (non-negotiable rules)
+2. CLAUDE.md                                  (conventions: services/selectors, Spanish messages, etc.)
+3. specs/001-frontend-integration-api/spec.md
+4. specs/001-frontend-integration-api/plan.md (stack and source tree)
+5. specs/001-frontend-integration-api/research.md (decisions R1–R19, referenced by the tasks)
+6. specs/001-frontend-integration-api/data-model.md
+7. specs/001-frontend-integration-api/contracts/openapi.yaml (the API contract)
+8. specs/001-frontend-integration-api/quickstart.md (how to run and verify)
+9. specs/001-frontend-integration-api/tasks.md
+
+Then, for the phase above only:
+- Work through the tasks in ID order. Tasks marked [P] are independent of each other, but you may
+  still do them one by one.
+- Skip tasks already marked [x]. If an earlier phase has unchecked tasks, stop and tell me.
+- Tests first: write the test tasks of the phase, run them, and confirm they fail before writing
+  the implementation. Then implement until they pass.
+- After finishing each task, change its "- [ ]" to "- [x]" in tasks.md.
+- Follow the task text exactly: file paths, field names, limits, Spanish messages and error codes
+  are quoted on purpose. Do not rename fields, codes or URLs.
+- Never change contracts/openapi.yaml, spec.md or the constitution. If a task contradicts them,
+  or something is ambiguous, stop and ask me instead of guessing.
+- Business rules go in services.py and reads in selectors.py. Stage changes only through
+  leads.services.change_stage(). No logic in model save() or signals.
+- Tests run on PostgreSQL through Docker Compose (never SQLite). Never log names, emails, phones
+  or note text. Never commit .env or secrets.
+- Use only the dependencies listed in plan.md / research.md R2. Ask before adding any other.
+
+When the phase is done:
+- Run the quality gates from quickstart.md §2 (ruff check, ruff format --check, pytest --cov,
+  makemigrations --check, spectacular --validate) and fix failures.
+- Check the phase's "Checkpoint" line in tasks.md and run the matching quickstart scenarios.
+- Report: tasks completed, files created or changed, test results and coverage, anything skipped
+  or that needs my decision. Suggest a Conventional Commit message. Do not commit or push yourself.
+````
+
+Without any assistant, work through `tasks.md` by hand in the same order and tick each checkbox.
 
 ### 4. Rules that are easy to miss
 
