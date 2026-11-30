@@ -9,7 +9,9 @@ from apps.core import views as core_views
 from apps.core.exceptions import NOT_FOUND, SERVER_ERROR, error_json
 
 # Each app adds its routes here.
-api_v1_patterns: list = []
+api_v1_patterns = [
+    path("", include("apps.intake.api.urls")),
+]
 
 urlpatterns = [
     path("api/v1/", include(api_v1_patterns)),

@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.catalog",
     "apps.leads",
+    "apps.intake",
 ]
 
 MIDDLEWARE = [
@@ -109,6 +110,13 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Trusted proxies in front of the app, used to find the client IP when throttling.
     "NUM_PROXIES": env.int("NUM_PROXIES", default=1),
+    "DEFAULT_THROTTLE_RATES": {
+        # Public registration, per client IP (FR-004).
+        "registration_burst": env("THROTTLE_REGISTRATION_BURST", default="3/min"),
+        "registration_sustained": env("THROTTLE_REGISTRATION_SUSTAINED", default="10/hour"),
+        # Signed-in users, per account.
+        "registration_staff": env("THROTTLE_REGISTRATION_STAFF", default="120/min"),
+    },
 }
 
 SPECTACULAR_SETTINGS = {

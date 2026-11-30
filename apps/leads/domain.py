@@ -1,6 +1,24 @@
 """Funnel vocabulary and state machine (data-model.md). Stored values are the API codes."""
 
+import secrets
+
 from django.db import models
+
+# "Aún no lo decido": a program choice that is never stored. The lead has no program.
+ORIENTATION = "orientacion"
+INVALID_PROGRAM = "Elige un programa o la opción de orientación"
+CONSENT_REQUIRED = "Debes aceptar el tratamiento de tus datos personales."
+
+# Without the look-alikes 0/O, 1/I and L, so the code can be read over the phone (R5).
+PUBLIC_ID_PREFIX = "PG-"
+PUBLIC_ID_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+PUBLIC_ID_LENGTH = 6
+
+
+def generate_public_id() -> str:
+    """A random, non-sequential lead code such as `PG-7K3M9Q`. Uniqueness is the caller's job."""
+    code = "".join(secrets.choice(PUBLIC_ID_ALPHABET) for _ in range(PUBLIC_ID_LENGTH))
+    return PUBLIC_ID_PREFIX + code
 
 
 class Stage(models.TextChoices):
