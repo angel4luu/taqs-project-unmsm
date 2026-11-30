@@ -112,7 +112,8 @@ exact contract is in `specs/001-frontend-integration-api/frontend-alignment.md` 
   serializers, admin forms and actions, and commands only call these, never in `save()` or
   signals. Stage changes always go through `leads.services.change_stage()`.
 - Public DRF views declare `AllowAny` explicitly, because the default permission is
-  `IsAuthenticated`.
+  `core.permissions.IsStaffRole` (authenticated and in the `Director` or `Personal UPG` group;
+  deny by default, spec 001 FR-013).
 - History and audit tables are append-only.
 - Never log personal data (names, emails, phones, DNI).
 - Write tests first for domain rules. Tests run against PostgreSQL.

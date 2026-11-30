@@ -69,7 +69,8 @@ Decision / Rationale / Alternatives.
   `permission_classes = [AllowAny]`.
   - **Anonymous request** → public path: Turnstile required, `registrations` throttle
     (`3/min`, `10/hour` per IP).
-  - **Authenticated staff request** → manual-entry path: no Turnstile, `consent_source = staff`,
+  - **Authenticated staff request** → manual-entry path: no Turnstile, `consent: true` still
+    required (the frontend always sends it; constitution IV), `consent_source = staff`,
     placeholder email domain (`settings.PLACEHOLDER_EMAIL_DOMAIN = "sin-correo.local"`) → `None`,
     channel required, actor recorded, staff throttle (`120/min`).
   - An **invalid or expired** token gets `401`. Only staff send tokens, and the portal then sends
@@ -223,7 +224,10 @@ Decision / Rationale / Alternatives.
   `invalid_credentials` is added to the guidelines' code list.
 - **Client IP**: `NUM_PROXIES = 1` (env), so DRF reads the real IP from `X-Forwarded-For` behind
   Render's proxy. The cache is `DatabaseCache`, and the start command runs `createcachetable`.
-- **Request size**: `DATA_UPLOAD_MAX_MEMORY_SIZE = 10240`, and an oversize body returns 400.
+- **Request size**: `DATA_UPLOAD_MAX_MEMORY_SIZE = 10240`. DRF's JSON parser reads the request
+  stream directly and bypasses Django's check, so `core.middleware.BodySizeLimitMiddleware`
+  enforces the limit on `/api/` (by `Content-Length` and while streaming) and returns 400
+  `validation_error` "La solicitud es demasiado grande." in the envelope.
 
 ## R14. CORS and security headers
 
@@ -269,9 +273,11 @@ Decision / Rationale / Alternatives.
   - The management command **`seed_demo_data`** (idempotent, refuses to run when
     `DEMO_DATA_ALLOWED` is false) creates:
     - demo users `director@posgrado.demo` and `personal@posgrado.demo`, with the password from
-      `DEMO_USER_PASSWORD`
+      `DEMO_USER_PASSWORD`. The Director gets `is_staff=True` for back-office catalog access
+      (FR-024); Personal UPG does not.
     - about 60 leads spread across stages, with notes and transitions, following the frontend's
-      mock distribution
+      mock distribution: social and web channels with `source=web_form`, WhatsApp leads with
+      `source=staff` and the personal user as actor. Never `import` (feature 004).
   - All of it goes through services, so history stays consistent.
   - `@upg` addresses are not used, because Django's email validator requires a dotted domain.
 - **Rationale**: FR-023, and a frontend demo that shows realistic data.
