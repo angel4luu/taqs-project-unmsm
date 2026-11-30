@@ -1,28 +1,47 @@
+<!--
+Sync Impact Report
+- Version: 1.0.0 → 1.1.0 (MINOR: principle I and the stack constraints expanded for the staff
+  API and the Render hosting)
+- Modified:
+  - I. API-First Backend: staff UI moves to the frontend portal; admin limited to superusers and
+    catalogs; the frontend's existing client defines the contract
+  - IV. Secrets: Render secret env vars replace Google Secret Manager
+  - Technology Stack › Auth: JWT for the staff API
+  - Technology Stack › Background work, Deployment: Render
+  - Sprint alignment, Environments
+- Driven by: ADR-0009 (supersedes ADR-0002), ADR-0010 (supersedes ADR-0003), ADR-0011
+  (supersedes ADR-0004 and the scheduling part of ADR-0005)
+- Follow-up: approval by at least two team members in the PR (Governance)
+-->
 # Posgrado FISI Admissions CRM — Backend Constitution
 
 ## Core Principles
 
 ### I. API-First Backend
 
-This repository is the **backend**. The public registration site lives in a separate frontend
-repository. UPG staff and the Director use the **Django admin** served by this backend
-(ADR-0002).
+This repository is the **backend**. The public registration site and the **staff portal** used
+by UPG staff and the Director live in a separate frontend repository (ADR-0009). This backend
+also serves the **Django admin**, for superusers and catalog management only.
 
 - Every capability the frontend uses MUST be exposed through a versioned REST API under
   `/api/v1/`.
 - The OpenAPI schema generated from the code is the contract with the frontend. Every endpoint
   MUST appear in it with request/response schemas, error shapes and auth requirements.
+- The frontend's existing API client (field names, value codes, response shapes) is the
+  reference contract. The backend adapts to it, and any change the frontend must make MUST be
+  agreed with the frontend team and recorded in the feature spec.
 - Breaking API changes (removed fields, changed semantics, renamed routes) MUST go to a new API
   version or be agreed with the frontend team and recorded in the feature spec.
-- The only HTML this backend renders is the staff UI in the Django admin, including custom admin
-  views such as the Kanban board and reports. It MUST NOT render public pages.
+- The only HTML this backend renders is the Django admin, used by superusers (TI) and by the
+  Director for catalogs. It MUST NOT render public pages or duplicate the staff portal's
+  screens (Kanban, dashboard).
 - The API, admin forms and actions, and management commands MUST call the same domain services.
   No business rule may exist only in the admin or only in the API.
 - API errors MUST use one consistent JSON envelope with user-facing messages in Spanish.
 
 *Rationale*: Two repos evolve in parallel inside a six-week window. A stable contract lets them
-integrate without blocking each other. A shared service layer keeps the admin and the API
-consistent.
+integrate without blocking each other. A shared service layer keeps the admin, the API and
+the commands consistent.
 
 ### II. No Lead Gets Lost (Traceability)
 
@@ -68,7 +87,7 @@ Prospects' personal data is covered by Peru's Ley N.º 29733 (Personal Data Prot
   rate-limited and protected against bots.
 - Personal data (names, emails, phones, document numbers) MUST NOT appear in logs, error
   messages, or analytics exports beyond what the role is allowed to see.
-- Secrets MUST come from environment variables or Google Secret Manager and MUST NEVER be
+- Secrets MUST come from environment variables (Render secret env vars when deployed) and MUST NEVER be
   committed. Deployed environments run with `DEBUG=False`, HTTPS only, and strict CORS limited to the
   frontend origins.
 
@@ -95,14 +114,16 @@ also easier for UPG and FISI IT to take over afterwards.
 - **API documentation**: OpenAPI 3 generated with drf-spectacular.
 - **Database**: PostgreSQL 16+. All schema changes go through Django migrations. Migrations
   MUST be reversible or explicitly documented as irreversible.
-- **Auth**: Staff use Django admin session authentication. The public API is anonymous, protected
-  by Cloudflare Turnstile and throttling, and DRF defaults to `IsAuthenticated`, so public views
-  must opt in explicitly. JWT is deferred (ADR-0003).
-- **Background work**: Management commands run as Cloud Run jobs triggered by Cloud Scheduler.
-  No Celery, Redis or broker without a new ADR (ADR-0005).
-- **Deployment**: Google Cloud (target: Cloud Run + Cloud SQL for PostgreSQL), because the
-  FISI datacenter is not available. The app is containerized with Docker and configured
-  12-factor style through environment variables.
+- **Auth**: The staff API uses JWT access tokens valid for one 8-hour shift, with no refresh in
+  the demo-data MVP (ADR-0010). The Django admin uses session authentication. The public API is anonymous,
+  protected by Cloudflare Turnstile and throttling. DRF defaults to `IsAuthenticated`, so public
+  views must opt in explicitly.
+- **Background work**: Management commands run from a Render cron job (ADR-0011). No Celery,
+  Redis or broker without a new ADR (ADR-0005).
+- **Deployment**: Render (web service from the Docker image, Render Postgres, cron job, declared
+  in `render.yaml`), because the FISI datacenter is not available and the frontend targets
+  Render (ADR-0011). The app is containerized with Docker and configured 12-factor style through
+  environment variables.
 - **Locale**: Timezone `America/Lima`, datetimes stored in UTC. User-facing messages in Spanish
   (es-PE). Code, identifiers, commits and technical docs in English.
 - **Observability**: Structured (JSON) logging in production with request IDs and no personal
@@ -127,11 +148,12 @@ also easier for UPG and FISI IT to take over afterwards.
   schema generation with no warnings.
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`,
   `refactor:`).
-- **Sprint alignment**: Sprint 1 covers the foundation, catalogs and public registration (features
-  001–003). Sprint 2 covers the lead pipeline, Kanban, notes and notifications (004–005). Sprint 3
-  covers reports, Excel import and the MVP staging release (006–008).
+- **Sprint alignment**: Feature 001 (frontend integration API) is delivered by user story: the
+  foundation, public registration and staff access in Sprint 1, and the funnel and notes in
+  Sprint 2. Sprint 3 covers IA and analytics, notifications, Excel import and the MVP staging
+  release. `docs/architecture/roadmap.md` holds the detail.
 - **Environments**: All development runs locally with Docker Compose. The MVP ends with a single
-  GCP staging environment that holds **demo data only**; real prospect data MUST NOT be loaded
+  Render staging environment that holds **demo data only**; real prospect data MUST NOT be loaded
   there. Production is a future feature with its own ADR.
 
 ## Governance
@@ -148,4 +170,4 @@ also easier for UPG and FISI IT to take over afterwards.
 - Runtime development guidance for AI agents lives in `CLAUDE.md` and MUST stay consistent
   with this document.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-02 | **Last Amended**: 2026-11-02
+**Version**: 1.1.0 | **Ratified**: 2026-11-02 | **Last Amended**: 2026-11-30

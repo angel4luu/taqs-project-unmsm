@@ -1,6 +1,6 @@
 # ADR-0005: Scheduled jobs with Cloud Scheduler + Cloud Run Jobs; email adapter; no Celery
 
-- **Status:** Accepted
+- **Status:** Accepted (scheduling via Cloud Scheduler + Cloud Run jobs superseded by [ADR-0011](0011-hosting-render.md))
 - **Date:** 2026-11-02
 - **Deciders:** Group 9
 

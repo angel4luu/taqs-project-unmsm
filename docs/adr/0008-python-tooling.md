@@ -1,8 +1,8 @@
 # ADR-0008: Python tooling: uv and ruff
 
-- **Status:** Proposed
+- **Status:** Accepted (confirmed in feature 001 plan, 2026-11-30)
 - **Date:** 2026-11-02
-- **Deciders:** Group 9 (to confirm in feature 001)
+- **Deciders:** Group 9
 
 ## Context
 

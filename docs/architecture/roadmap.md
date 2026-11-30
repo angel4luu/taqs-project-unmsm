@@ -1,106 +1,85 @@
 # Roadmap: Spec Kit Features
 
-Status: **Baseline v1 (proposed)**, dated 2026-11-02.
+Status: **Baseline v1.1**, dated 2026-11-02 and **re-sliced 2026-11-30** after reviewing the final
+frontend repo ([ADR-0009](../adr/0009-frontend-staff-portal.md),
+[ADR-0010](../adr/0010-staff-api-jwt.md), [ADR-0011](../adr/0011-hosting-render.md),
+[frontend-alignment.md](../../specs/001-frontend-integration-api/frontend-alignment.md)).
 
-This roadmap maps the three sprints in the strategic proposal to Spec Kit features. Each feature
-goes through `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` →
-`/speckit-analyze` → `/speckit-implement`, on its own branch `NNN-short-name`.
+The frontend team built the public site, the staff portal and the client for this API. Backend
+work is organized around the contract that client already speaks. The frontend's README plans
+week 14 for backend integration and week 15 for IA, ML and Data. Each feature goes through
+`/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` →
+`/speckit-analyze` → `/speckit-implement`.
 
-Features are vertical slices. During the sprints everything runs **locally with Docker Compose**,
-and each feature is demoed from a local environment at its sprint review. The only cloud
-deployment is **GCP staging with demo data at the end of the MVP** (feature 008). Production is out
-of MVP scope.
+During the sprints everything runs **locally with Docker Compose**, and the frontend runs in API
+mode against it. The only hosted environment is **Render staging with demo data at the end of the
+MVP**. Production is out of MVP scope.
 
 ---
 
-## Sprint 1: Foundations and capture (weeks 1–2)
+## 001-frontend-integration-api (Sprints 1–2)
 
-### 001-project-foundation
-Walking skeleton that every later feature builds on. No business logic.
-- Django project layout and apps from [overview.md §6](overview.md#6-building-blocks-django-apps).
-- Settings split and env configuration, `.env.example`.
-- Production-like Dockerfile (gunicorn, WhiteNoise) and **Docker Compose** with `web`, `db`
-  (PostgreSQL 16) and `mailpit`, plus a `seed_demo_data` command. The frontend team uses this to
-  run the API locally.
-- uv, ruff, pre-commit, pytest + pytest-django + factory_boy, coverage.
-- Core: the error envelope handler, request-ID middleware, JSON logging, `/health/live` and
-  `/health/ready`.
-- drf-spectacular schema and Swagger UI (local).
-- GitHub Actions **CI only** (lint, tests on PostgreSQL, migrations check, schema check,
-  `check --deploy` with production settings). There is no CD yet.
-- A short "Local setup" guide in the README, written for frontend developers too.
-- **Done when:** `docker compose up` on a clean machine serves `/health/ready` = 200 and Swagger UI
-  in under 15 minutes, and a PR runs CI green.
+Spec: [`specs/001-frontend-integration-api/spec.md`](../../specs/001-frontend-integration-api/spec.md).
+Delivered in reviewable increments.
 
-### 002-catalogs-and-staff-access
-- Custom `User`, the `Director` and `Personal UPG` groups with permissions, and admin at `/gestion/`.
-- `Program` and `AdmissionCycle` models, admin, and seed data (data migration).
-- Public `GET /api/v1/programs/` and `/api/v1/admission-cycles/current/`.
-- **Done when:** a Director user logs into the local admin, manages programs and cycles, and the
-  frontend, running against the local backend, can list programs.
+| Increment | Sprint | Content | Done when |
+|---|---|---|---|
+| Foundational phase | 1 | Project layout, settings, Docker Compose (`web`, `db`, `mailpit`), `seed_demo_data`, uv/ruff/pytest, error envelope, request ID, JSON logs, health checks, OpenAPI + Swagger, CI. Users and groups, catalogs (7 programs with the frontend's codes), Django admin at `/gestion/` | `docker compose up` serves `/health/ready` and Swagger in < 15 min. CI green |
+| US1 Public registration (P1) | 1 | Registration in the frontend's format, consent stamped by the server, Turnstile, throttling, dedup, random lead id | The frontend form (with the Turnstile widget) registers against local, and duplicates and bots are handled |
+| US2 Staff access (P1) | 1 | JWT login (8 h), roles, login throttling, CORS for Vercel | The portal logs in as `personal` and `director` against local |
+| US3 Funnel (P2) | 2 | `GET /leads/` (full cycle with notes and transitions), `change_stage` with loss reasons and corrections, quick-add through the staff token | A WhatsApp prospect is added and moved to admitted or lost on the portal Kanban, with complete history |
+| US4 Notes and follow-up (P2) | 2 | Notes (append-only), first-contact rule, `follow_up_at` | Notes and follow-ups show in the portal, and response time is computed |
 
-### 003-public-registration
-- `Prospect` (with consent fields), `Lead` (initial stage `NEW`) and `StageTransition` (initial
-  record). `Stage`, `Channel` and `LossReason` enums.
-- `POST /api/v1/registrations/` and `GET /api/v1/channels/`.
-- Deduplication rules ([domain-model.md §9](domain-model.md#9-deduplication)).
-- Turnstile verification and throttling.
-- Read-only lead list in the admin.
-- **Done when:** a registration from the local frontend shows up in the admin, duplicates are
-  handled, and bots and floods are rejected (Turnstile test keys + throttling).
+## 002-ia-analytics (Sprint 3, week 15)
 
-## Sprint 2: CRM and funnel (weeks 3–4)
+- `ia` app:
+  - feature extraction matching the frontend's `modelo.ts` (channel, program, contact method,
+    message, promo opt-in, log hours to first response, contacts in the first 14 days)
+  - `entrenar_modelo` command: scikit-learn logistic regression, compared with Random Forest and a
+    baseline, which exports the model card
+  - `GET /ia/predictions/` and `GET /ia/model/`
+- `reporting`: `GET /reports/overview/` (per-cycle history and projection). These are the tested,
+  server-side indicators.
+- `POST /ia/chat/`: FAQ answers first. Using an LLM provider needs a decision (personal data, Ley
+  29733 transfers abroad, cost, abuse) recorded in an ADR.
+- Training data: synthetic data calibrated on UPG figures until the Excel import (004) provides
+  2025 data.
+- New dependencies: scikit-learn (and numpy), justified in its plan.
+- **Done when:** the "IA y Analítica" page and the probability column work against the API.
 
-### 004-lead-pipeline
-- Funnel state machine service (`change_stage`) with history, loss reasons and conflict
-  detection.
-- Admin: lead list with filters, **Kanban board** (columns per stage, "move to" action, loss
-  reason form), and lead detail with read-only history.
-- **Manual lead entry** by staff ("quick add", channel required, dedup applied). Lead assignment
-  (`assigned_to`).
-- **Done when:** a staff member registers a WhatsApp prospect and moves it through every stage up
-  to admitted or lost, and the history is complete.
+## 003-notifications (Sprint 2–3)
 
-### 005-follow-up-notes-and-notifications
-- `FollowUpNote` (append-only) as an admin inline, plus `last_activity_at` and
-  `first_contacted_at`.
-- Email adapter, `Lead.confirmation_sent_at`, and the **confirmation email** to prospects (on_commit,
-  retry job).
-- **Daily reminder digest** (`send_followup_reminders`) with Cloud Scheduler and a Cloud Run job.
-  "Sin atender" and stale flags shown in the admin.
+- Email adapter, `Lead.confirmation_sent_at`, and the **confirmation email** to web registrants
+  (on_commit, with retry).
+- **Daily reminder digest**: unattended leads (> 48 h in `new`), stale leads, and follow-ups due
+  or overdue.
+- `run_scheduled_jobs` command for the single Render cron job (ADR-0011).
 - **Done when:** a local registration delivers a confirmation email to Mailpit, and running the
-  reminder command by hand lists the stale leads in the digest.
+  scheduler command by hand sends the right digest once per day.
 
-## Sprint 3: Testing and release (weeks 5–6)
+## 004-excel-import (Sprint 3)
 
-### 006-director-reports
-- Indicator selectors ([domain-model.md §8](domain-model.md#8-indicators-director-reports)),
-  admin report pages with filters, and CSV export (Director only).
-- **Done when:** the Director sees conversion, channels, response time and loss reasons for the
-  current cycle.
-
-### 007-excel-import
 - `import_leads_xlsx` management command: column mapping, `--dry-run`, idempotent upserts, and an
-  error report. Requires a sample file (open question OQ-5).
+  error report. Requires a sample file (open question OQ-5). Feeds the model training in 002.
 - **Done when:** a sample of the 2025 Excel file loads locally, with a reconciliation report. Real
   personal data never goes to staging; use an anonymized sample there.
 
-### 008-mvp-staging-release
-- **Deploy rehearsal on day 1 of Sprint 3**, before the other Sprint 3 features are finished:
-  - GCP project and IAM, Artifact Registry
-  - Cloud SQL `crm-stg` and Cloud Run `crm-backend-stg`
-  - Secret Manager and Workload Identity Federation
-  - the `migrate` job
-- Continuous deployment: merge to `main` → build → migrate → deploy staging → smoke test.
-- Cloud Scheduler + Cloud Run jobs for the reminder and retry commands. Email provider in sandbox
-  or allow-list mode.
+## 005-mvp-staging-release (Sprint 3)
+
+- **Deploy rehearsal on day 1 of Sprint 3**: Render workspace, `render.yaml` (web service,
+  Postgres 16, cron job, environment group), secrets, auto-deploy after checks pass, `virginia`
+  region.
+- Vercel production and preview origins in CORS. Turnstile hostnames. Frontend
+  `NEXT_PUBLIC_API_URL`.
 - An "Entorno de demostración" banner in the admin, and demo data loaded with `seed_demo_data`.
-- End-to-end test of the full flow on staging with the frontend, a security checklist
-  (`check --deploy`, headers, CORS), and a load smoke test of the registration endpoint.
-- A runbook in `docs/operations/`, the UPG staff manual for the admin and the Director guide for
-  the reports, in `docs/manuals/`.
-- **Done when:** the full flow (public form → admin Kanban → reports) is demoed on GCP staging,
-  and UPG staff have been trained on it.
+  Plan the free Postgres's 30-day expiry (reseed or upgrade).
+- End-to-end test of the full flow on staging with the frontend in API mode, a security
+  checklist (`check --deploy`, headers, CORS, token lifetime), and a load smoke test of the
+  registration endpoint on a warm service.
+- Runbook in `docs/operations/`. Staff portal manual and Director guide in `docs/manuals/`
+  (with the frontend team).
+- **Done when:** the full flow (public form → portal Kanban → IA y Analítica) is demoed on Render
+  staging, and UPG staff have been trained on it.
 
 ---
 
@@ -108,7 +87,8 @@ Walking skeleton that every later feature builds on. No business logic.
 
 - **Production environment** for real use: PITR backups, real email domain, alerting, a
   retention process, and consent text approved by the Director
-- JWT-authenticated staff API and a frontend staff portal ([ADR-0003](../adr/0003-authentication.md))
+- Refresh tokens or HttpOnly-cookie sessions, and server-enforced export permissions
+  (production hardening)
 - WhatsApp Business API / chatbot intake
 - Meta Lead Ads webhook
 - Prospect merge tool, two-factor authentication for the admin
@@ -119,19 +99,18 @@ Walking skeleton that every later feature builds on. No business logic.
 
 ```mermaid
 flowchart LR
-    f001[001 foundation] --> f002[002 catalogs & access]
-    f002 --> f003[003 public registration]
-    f003 --> f004[004 lead pipeline]
-    f004 --> f005[005 notes & notifications]
-    f004 --> f006[006 reports]
-    f003 --> f007[007 excel import]
-    f005 --> f008[008 MVP staging release]
-    f006 --> f008
-    f007 --> f008
+    f001[001 frontend integration API] --> f002[002 ia & analytics]
+    f001 --> f003[003 notifications]
+    f001 --> f004[004 excel import]
+    f004 -. "real 2025 data (optional)" .-> f002
+    f002 --> f005[005 MVP staging release]
+    f003 --> f005
+    f004 --> f005
 ```
 
-- 002's models can start in parallel with the end of 001 once the project layout is merged.
-- In Sprint 2, 005's email adapter can be built in parallel with 004.
-- In Sprint 3, 006 and 007 are independent, so they can be split across developers.
-- **Contract-first with the frontend:** the OpenAPI contracts for 002 and 003 should be agreed
-  with the frontend team in week 1, so both repos progress in parallel.
+- Within 001, US1 and US2 can run in parallel after the foundational phase. US3 and US4 share the
+  `leads` app, so plan them as one sprint.
+- 003's email adapter can be built in parallel with 001's US3 and US4.
+- 002 can start on synthetic data before 004 lands.
+- The frontend's only required change (the Turnstile widget) should land in Sprint 1, together
+  with US1.

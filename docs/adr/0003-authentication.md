@@ -1,6 +1,6 @@
 # ADR-0003: Authentication: admin sessions, anonymous public API, JWT deferred
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0010](0010-staff-api-jwt.md)
 - **Date:** 2026-11-02
 - **Deciders:** Group 9
 

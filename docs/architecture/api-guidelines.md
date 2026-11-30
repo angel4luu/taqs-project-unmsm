@@ -1,13 +1,18 @@
 # API Guidelines
 
-Status: **Baseline v1 (proposed)**, dated 2026-11-02.
+Status: **Baseline v1.1**, dated 2026-11-02 and updated 2026-11-30 (staff API and frontend contract, ADR-0009/0010).
 
 Rules every REST endpoint in this repo MUST follow. The generated OpenAPI schema is the contract
 with the frontend repo; these guidelines decide what that contract looks like.
 
-In the MVP the API is **public and anonymous** (used by the registration site). Staff work in the
-Django admin ([ADR-0002](../adr/0002-django-admin-as-staff-ui.md)). If staff endpoints are added
-later, they MUST follow the same rules plus [ADR-0003](../adr/0003-authentication.md).
+The API has two audiences:
+
+- **Public, anonymous** endpoints used by the registration site (catalogs, registration).
+- **Staff** endpoints used by the frontend staff portal
+  ([ADR-0009](../adr/0009-frontend-staff-portal.md)), authenticated with JWT Bearer tokens
+  ([ADR-0010](../adr/0010-staff-api-jwt.md)).
+
+Both follow every rule below.
 
 ---
 
@@ -30,11 +35,15 @@ later, they MUST follow the same rules plus [ADR-0003](../adr/0003-authenticatio
 
 - Resources are **plural nouns in English**, kebab-case: `/api/v1/programs/`,
   `/api/v1/registrations/`.
-- JSON fields are **snake_case** in English: `first_name`, `program_code`.
-- Public identifiers: UUIDs or stable codes (`program.code`, `lead.public_reference`). Never
-  expose auto-increment database IDs.
-- Enums are sent as **codes** (`"FACEBOOK"`). Endpoints that feed UI choices return
-  `{ "code": "...", "label": "..." }`, with the label in Spanish.
+- JSON fields are **snake_case** in English: `first_name`, `follow_up_at`.
+- **The frontend's existing client is the reference contract** (constitution I). When it already
+  defines a field name or code, the API uses it, even where these guidelines would have chosen
+  differently. The current contract is in
+  [frontend-alignment.md §3](../../specs/001-frontend-integration-api/frontend-alignment.md).
+- Public identifiers are stable codes (`program` = `"mia"`, lead `id` = `"PG-7K3M9Q"`). Never
+  expose auto-increment database IDs or internal UUIDs.
+- Enums are sent as **lowercase snake_case codes** (`"follow_up"`, `"instagram"`). Endpoints that
+  feed UI choices return `{ "code": "...", "label": "..." }`, with the label in Spanish.
 
 ## 3. Methods and status codes
 
@@ -58,7 +67,10 @@ later, they MUST follow the same rules plus [ADR-0003](../adr/0003-authenticatio
 - Datetimes are **ISO 8601 in UTC with a `Z` suffix** (`2027-01-15T14:03:00Z`). Dates are
   `YYYY-MM-DD`. The frontend converts to America/Lima for display.
 - Single resources are returned as the object itself, without a `data` wrapper.
-- Lists use DRF `PageNumberPagination` with page size 20 (maximum 100):
+- Lists use DRF `PageNumberPagination` with page size 20 (maximum 100). **Exception:**
+  `GET /api/v1/leads/` returns a plain array of the selected cycle's leads, because the portal
+  loads and filters the whole cycle in the browser (about 1,000 leads). Any new list follows the
+  default:
 
 ```json
 {
@@ -94,7 +106,7 @@ Every error response, including DRF validation errors, uses this envelope. One c
 ```
 
 - `code`: stable machine-readable string in English snake_case. Initial set: `validation_error`,
-  `captcha_failed`, `throttled`, `not_found`, `not_authenticated`, `permission_denied`,
+  `captcha_failed`, `invalid_credentials`, `throttled`, `not_found`, `not_authenticated`, `permission_denied`,
   `conflict`, `invalid_transition`, `server_error`.
 - `message`: a human-readable sentence in **Spanish**, safe to show to users.
 - `details`: field → list of messages. Use `non_field_errors` for errors not tied to a field.
@@ -105,13 +117,23 @@ Every error response, including DRF validation errors, uses this envelope. One c
 ## 6. Security
 
 - HTTPS only in deployed environments, with HSTS.
-- **CORS** allows only the public site origins (per environment, from env vars), the methods
-  `GET`, `POST` and `OPTIONS`, and no credentials.
+- **CORS** allows only the frontend origins (per environment, from env vars, plus a regex limited
+  to the team's Vercel previews), the methods `GET`, `POST`, `PATCH` and `OPTIONS`, the headers
+  `Content-Type` and `Authorization`, and **no credentials** (tokens travel in the header, never
+  in cookies).
+- **Staff endpoints** require `Authorization: Bearer <access>`. Access tokens last 8 hours, with no
+  refresh in the demo-data MVP ([ADR-0010](../adr/0010-staff-api-jwt.md)). A `401` makes the portal
+  return to its login page. Login
+  (`POST /api/v1/auth/token/`) is throttled per IP and per account. Role checks
+  (`personal`, `director`) happen in permissions **and** in services.
+- **Staff responses** may contain personal data, so they are never cached
+  (`Cache-Control: no-store`).
 - **Public write endpoints** (for example `POST /registrations/`) MUST:
   - require a Turnstile token (`turnstile_token`) verified server-side
     ([ADR-0006](../adr/0006-public-endpoint-protection.md))
   - be throttled per IP (initially `10/hour` and `3/minute`, tunable through env vars)
   - validate and limit input sizes (names ≤ 100 chars, request body ≤ 10 KB)
+- The public **chat** endpoint (feature 002) is throttled per IP (an initial limit is set in 002's plan), its messages are never logged, and it never receives lead data.
 - Public read endpoints (catalogs) are throttled more generously (`120/minute`) and may be cached
   (`Cache-Control: public, max-age=300`).
 - Never log request bodies of public endpoints, since they contain personal data.
@@ -125,41 +147,52 @@ Every error response, including DRF validation errors, uses this envelope. One c
 - Each feature plan exports its contracts to `specs/NNN-*/contracts/openapi.yaml`. The frontend
   team reviews contract changes before implementation starts.
 
-## 8. Initial public endpoints (MVP outline)
+## 8. MVP endpoints (outline)
 
-Detailed contracts are defined in the feature plans; this list only fixes names and intent.
+The exact shapes are in
+[frontend-alignment.md §3](../../specs/001-frontend-integration-api/frontend-alignment.md) and in
+each feature's `contracts/openapi.yaml`.
 
-| Method | Path | Purpose | Feature |
-|---|---|---|---|
-| GET | `/api/v1/programs/` | Active programs for the form (code, name, degree, brochure URL) | 002 |
-| GET | `/api/v1/admission-cycles/current/` | Current cycle and its registration dates | 002 |
-| GET | `/api/v1/channels/` | "¿Cómo te enteraste?" options | 003 |
-| POST | `/api/v1/registrations/` | Register interest (prospect + lead + consent) | 003 |
+| Method | Path | Auth | Purpose | Feature |
+|---|---|---|---|---|
+| POST | `/api/v1/registrations/` | public + Turnstile, or staff token (quick-add) | Register interest → `{id, message}` | 001 |
+| POST | `/api/v1/auth/token/` | public, throttled | Staff login → `{access, name, role}` | 001 |
+| GET | `/api/v1/leads/` | staff | Current cycle's leads with notes and transitions (`?cycle=`) | 001 |
+| POST | `/api/v1/leads/{id}/stage/` | staff | Change stage → lead | 001 |
+| POST | `/api/v1/leads/{id}/notes/` | staff | Add a note → lead | 001 |
+| PATCH | `/api/v1/leads/{id}/` | staff | Set `follow_up_at` → lead | 001 |
+| GET | `/api/v1/ia/predictions/` | staff | Application probability per open lead, plus a cycle forecast | 002 |
+| GET | `/api/v1/ia/model/` | staff | Model card: metrics, ROC, comparison, coefficients | 002 |
+| GET | `/api/v1/reports/overview/` | staff | Per-cycle history and current-cycle projection | 002 |
+| POST | `/api/v1/ia/chat/` | public, throttled | Admission assistant (FAQ fallback; LLM pending decision) | 002 |
 
-Example `POST /api/v1/registrations/` request (illustrative; the final contract is decided in
-feature 003):
+Public catalog endpoints (`/programs/`, `/admission-cycles/current/`, `/channels/`) are deferred
+until the frontend consumes them.
+
+Example `POST /api/v1/registrations/` request (the frontend's `registroAApi`, plus the Turnstile
+token). `program` may be `"orientacion"` ("Por definir"):
 
 ```json
 {
   "first_name": "María",
   "last_name": "Quispe",
   "email": "maria@example.com",
-  "phone": "+51987654321",
-  "program_code": "MSI-IA",
-  "channel": "INSTAGRAM",
-  "utm": { "source": "instagram", "medium": "paid", "campaign": "2027-I-ia" },
-  "consent_data_processing": true,
-  "consent_promotional": false,
-  "consent_text_version": "2026-11-v1",
+  "phone": "987654321",
+  "program": "mia",
+  "channel": "instagram",
+  "preferred_contact": "whatsapp",
+  "message": "¿Tienen horarios de fin de semana?",
+  "consent": true,
+  "promo_opt_in": false,
   "turnstile_token": "..."
 }
 ```
 
-Response `201`:
+Response `201` (same shape for new and duplicate registrations):
 
 ```json
 {
-  "reference": "PG-2027I-000123",
+  "id": "PG-7K3M9Q",
   "message": "¡Gracias! Hemos recibido tu registro. Te enviaremos la información a tu correo."
 }
 ```

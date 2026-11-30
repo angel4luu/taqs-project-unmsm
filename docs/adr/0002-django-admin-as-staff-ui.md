@@ -1,6 +1,6 @@
 # ADR-0002: Django admin as the staff CRM UI
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0009](0009-frontend-staff-portal.md)
 - **Date:** 2026-11-02
 - **Deciders:** Group 9
 

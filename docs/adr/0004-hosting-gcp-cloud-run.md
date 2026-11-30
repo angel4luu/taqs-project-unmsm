@@ -1,6 +1,6 @@
 # ADR-0004: Hosting on Google Cloud Run + Cloud SQL, CI/CD with GitHub Actions
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0011](0011-hosting-render.md)
 - **Date:** 2026-11-02
 - **Deciders:** Group 9
 

@@ -1,7 +1,8 @@
 # Domain Model
 
-Status: **Baseline v1 (proposed)**, dated 2026-11-02. Items marked **[validate]** need
-confirmation from the Director de Posgrado.
+Status: **Baseline v1.1**, dated 2026-11-02 and updated 2026-11-30 after the frontend review
+([frontend-alignment.md](../../specs/001-frontend-integration-api/frontend-alignment.md)). Items
+marked **[validate]** need confirmation from the Director de Posgrado.
 
 This document fixes the shared domain language and the rules every feature depends on. Field-level
 details (types, constraints, indexes) are decided in each feature's `data-model.md` and MUST stay
@@ -14,7 +15,7 @@ consistent with this document.
 | Spanish (UI) | Code | Definition |
 |---|---|---|
 | Interesado | `Prospect` | A **person** who showed interest. Identified by normalized email and/or phone. One per real person. |
-| Interés / oportunidad | `Lead` | A prospect's interest in **one program in one admission cycle**. **The funnel lives here.** |
+| Interés / oportunidad | `Lead` | A prospect's interest in **one program (or none yet, "Por definir") in one admission cycle**. **The funnel lives here.** |
 | Postulante | — (derived) | A lead whose stage has reached `ENROLLED` (*Inscrito*) or later. |
 | Programa | `Program` | Master's or doctoral program offered by UPG FISI. |
 | Proceso de admisión | `AdmissionCycle` | Semester admission period (for example "2027-I"), about 4 months long. |
@@ -62,18 +63,23 @@ erDiagram
       string document_type "optional: DNI, CE, PAS"
       string document_number "optional"
       datetime consent_at "data-processing consent, required"
-      string consent_text_version "e.g. 2026-11-v1"
+      string consent_text_version "e.g. v1-2026-11"
       string consent_source "web_form | staff | import"
       bool promo_opt_in "separate promotional consent"
       datetime anonymized_at "nullable"
     }
     LEAD {
-      uuid id
-      string public_reference "e.g. PG-2027I-000123"
+      uuid pk "internal only"
+      string public_id "API id: random, non-sequential, e.g. PG-7K3M9Q"
+      string program "nullable: Por definir"
       string stage
       string channel
       string channel_detail "free text / campaign"
       string utm_source_medium_campaign
+      string preferred_contact "whatsapp | email | phone"
+      text message "optional, max 500"
+      datetime follow_up_at "set by staff, cleared at admitted/lost"
+      bool possible_duplicate
       datetime first_contacted_at "derived, denormalized"
       datetime last_activity_at "denormalized"
       string created_via "web_form | staff | import"
@@ -82,19 +88,23 @@ erDiagram
     STAGE_TRANSITION {
       string from_stage
       string to_stage
-      string loss_reason "LossReason code, only when to_stage = LOST"
+      string loss_reason "LossReason code, only when to_stage = lost"
       datetime at
       string comment
     }
     FOLLOW_UP_NOTE {
-      string kind "call | whatsapp | email | in_person | comment"
+      string kind "whatsapp | call | email | note"
+      bool is_system "automatic entries (re-registration, field changes)"
       text body
       datetime at
     }
     PROGRAM {
-      string code
+      string code "mgti, msw, mia, madi, mcs, dis, ddt"
       string name
+      string short_name
       string degree "maestria | doctorado | diplomado"
+      string area
+      text description
       url brochure_url
       bool active
     }
@@ -109,7 +119,8 @@ erDiagram
 **Invariants**
 
 - A `Prospect` has at least one of email or phone.
-- There is at most one **open** (non-terminal) `Lead` per (prospect, program, cycle).
+- There is at most one **open** (non-terminal) `Lead` per (prospect, program, cycle). A lead with
+  no program counts as its own program value ("Por definir").
 - `Lead.stage` always equals `to_stage` of its latest `StageTransition`. Creating a lead writes
   the initial transition (`from_stage = null`, `to_stage = NEW`).
 - `StageTransition` and `FollowUpNote` are **append-only**: no update or delete through the admin
@@ -118,6 +129,12 @@ erDiagram
   are set when the prospect is created and are never edited afterwards. A later change to
   `promo_opt_in` is logged as a `FollowUpNote`.
 - Exactly one `AdmissionCycle` has `is_current = True`. New leads default to it.
+- The API identifies a lead by `public_id`, a short random code that is also the prospect's
+  registration code. Internal UUIDs are never exposed.
+
+**Codes.** Enum member names in code are uppercase (`Stage.FOLLOW_UP`). The **stored and API
+values are the lowercase codes** the frontend uses (`"follow_up"`), as recorded in
+[frontend-alignment.md §3](../../specs/001-frontend-integration-api/frontend-alignment.md).
 
 ## 4. Channels
 
@@ -126,19 +143,20 @@ detail goes into `channel_detail` and the UTM fields.
 
 | Code | Label |
 |---|---|
-| `FACEBOOK` | Facebook |
-| `INSTAGRAM` | Instagram |
-| `LINKEDIN` | LinkedIn |
-| `TIKTOK` | TikTok |
-| `WHATSAPP` | WhatsApp |
-| `WEBSITE` | Web institucional |
-| `EMAIL` | Correo electrónico |
-| `FRONT_DESK` | Mesa de atención UPG |
-| `REFERRAL` | Recomendación |
-| `OTHER` | Otro |
+| `facebook` | Facebook |
+| `instagram` | Instagram |
+| `linkedin` | LinkedIn |
+| `tiktok` | TikTok |
+| `whatsapp` | WhatsApp |
+| `web` | Web |
+| `referral` | Referido |
 
-On the public form the prospect answers "¿Cómo te enteraste?". UTM parameters from the ad link are
-captured automatically by the frontend and sent with the form.
+These are the frontend's 7 channels. `email`, `front_desk` or `other` can be added later as a
+non-breaking change, because the frontend maps unknown codes to "Web".
+
+On the public form the prospect answers "¿Cómo nos conociste?" (optional). The frontend sends
+`web` when it is left blank. UTM fields are accepted if sent (the frontend does not capture them
+yet). Staff quick-add always sends a channel.
 
 ## 5. Funnel state machine
 
@@ -162,48 +180,56 @@ stateDiagram-v2
     ADMITTED --> [*]
 ```
 
-| Code | UI label | Meaning | Terminal |
+| Code (API value) | UI label | Meaning | Terminal |
 |---|---|---|---|
-| `NEW` | Nuevo | Registered, nobody has contacted them yet | no |
-| `CONTACTED` | Contactado | First contact made by staff (information/brochure sent) | no |
-| `FOLLOW_UP` | En seguimiento | Interested, being followed up until they apply | no |
-| `ENROLLED` | Inscrito (postulante) | Completed the admission application (*inscripción*) | no |
-| `EXAM` | Examen | Took or is scheduled for the admission exam | no |
-| `INTERVIEW` | Entrevista | In the interview stage | no |
-| `ADMITTED` | Admitido | Admitted to the program (**won**) | yes |
-| `LOST` | No convertido | Did not continue (**reason required**) | yes (reopenable) |
+| `NEW` (`new`) | Nuevo | Registered, nobody has contacted them yet | no |
+| `CONTACTED` (`contacted`) | Contactado | First contact made by staff (information/brochure sent) | no |
+| `FOLLOW_UP` (`follow_up`) | En seguimiento | Interested, being followed up until they apply | no |
+| `ENROLLED` (`enrolled`) | Inscrito (postulante) | Completed the admission application (*inscripción*) | no |
+| `EXAM` (`exam`) | Examen | Took or is scheduled for the admission exam | no |
+| `INTERVIEW` (`interview`) | Entrevista | In the interview stage | no |
+| `ADMITTED` (`admitted`) | Admitido | Admitted to the program (**won**) | yes |
+| `LOST` (`lost`) | No convertido | Did not continue (**reason required**) | yes (reopenable) |
 
 **Rules**
 
 1. All transitions go through `leads.services.change_stage()`. Transitions not shown in the
    diagram are rejected with `InvalidTransition`.
-2. A transition to `LOST` requires a `LossReason` code. `OTHER` also requires a comment.
+2. A transition to `LOST` requires a `LossReason` code. An empty `loss_reason` on any other
+   transition means none.
 3. `LOST → FOLLOW_UP` (reopen) is allowed and logged. `ADMITTED` is final.
 4. **Corrections [validate]:** a staff member can undo their own last transition within 24 hours.
    This writes a new transition back to the previous stage, marked `is_correction = True`.
-   Corrections are excluded from funnel metrics.
-5. The first transition out of `NEW` sets `Lead.first_contacted_at`, which is used for the
+   Corrections are excluded from funnel metrics. *The field exists from feature 001. The undo
+   action waits until the portal offers it.*
+5. `Lead.first_contacted_at` is set by the **earlier** of the first transition out of `NEW` and
+   the first contact note (kind `whatsapp`, `call` or `email`, not system entries). It is used
+   for the
    response-time indicator.
-6. Skipping stages forward (for example `NEW → ENROLLED`, a prospect who applies directly) is
-   **[validate]**. Proposed: allow it, recording the skipped stages as not reached.
+6. **Resolved (2026-11-30):** no forward skipping. Only the transitions in the diagram are
+   allowed, which matches the frontend portal.
+7. Reaching `ADMITTED` or `LOST` clears `Lead.follow_up_at`.
+8. Concurrent moves are serialized with a row lock and validated against the current stage. A
+   move that is no longer allowed is rejected (`409 invalid_transition`).
 
 ### Loss reasons (`LossReason` enum) [validate]
 
 Loss reasons are a fixed `TextChoices` enum in code, not a database table. Reports stay stable,
-and there is no catalog to manage in the MVP.
+and there is no catalog to manage in the MVP. The list matches the frontend's
+`MOTIVOS_NO_CONVERSION`, in the same order.
 
-| Code | Label | Requires comment |
-|---|---|---|
-| `PRICE` | Costo / precio | no |
-| `SCHEDULE_MODALITY` | Horario o modalidad no le conviene | no |
-| `CHOSE_COMPETITOR` | Eligió otra universidad | no |
-| `REQUIREMENTS` | No cumple requisitos | no |
-| `PERSONAL` | Motivos personales / laborales | no |
-| `NO_RESPONSE` | No responde / no contactable | no |
-| `POSTPONED` | Postergó a otro proceso | no |
-| `FAILED_EXAM` | No aprobó examen | no |
-| `FAILED_INTERVIEW` | No aprobó entrevista | no |
-| `OTHER` | Otro | **yes** |
+| Code | Label |
+|---|---|
+| `cost` | Costo del programa |
+| `schedule` | Horarios no compatibles |
+| `other_university` | Eligió otra universidad |
+| `requirements` | No cumple requisitos |
+| `postponed` | Postergó para otro proceso |
+| `unresponsive` | Dejó de responder |
+
+**[validate] with the Director:** should `failed_exam` ("No aprobó examen") and
+`failed_interview` ("No aprobó entrevista") be added for leads lost at the `exam` or `interview`
+stage? Each addition is also a one-line frontend change.
 
 Adding or renaming a reason means a code change and a deploy. Codes are never removed once used,
 because old transitions still reference them.
@@ -214,7 +240,8 @@ Stale lead is **[validate]** defaults (configurable through settings or the admi
 
 | Rule | Default |
 |---|---|
-| `NEW` lead not contacted | > 24 h since creation, flagged as "sin atender" |
+| `NEW` lead not contacted | > 48 h since creation (configurable; matches the portal), flagged as "sin atender" |
+| Next follow-up date reached | listed as due/overdue on the dashboard and in the digest |
 | Open lead without activity (transition or note) | > 3 days, included in the reminder digest |
 | `last_activity_at` updated by | any transition or note |
 
@@ -228,14 +255,18 @@ Stale lead is **[validate]** defaults (configurable through settings or the admi
 
 ## 7. Roles and permissions
 
-Implemented with Django Groups and model permissions, plus checks inside services.
+Implemented with Django Groups and model permissions, plus checks inside services. Staff and the
+Director use the frontend portal through the staff API (ADR-0009). The Django admin is for
+superusers and catalog management. In the demo-data MVP both roles see the same portal data.
+Restricting personal-data exports to the Director is revisited before production.
 
 | Capability | Personal UPG | Director | Superuser (TI) |
 |---|:-:|:-:|:-:|
 | View prospects/leads, Kanban, history | ✅ | ✅ | ✅ |
-| Create prospects/leads manually | ✅ | ✅ | ✅ |
+| Create prospects/leads manually (quick-add; consent recorded as given to staff) | ✅ | ✅ | ✅ |
 | Change stage, add notes, assign | ✅ | ✅ | ✅ |
-| View reports, export CSV | ❌ **[validate]** | ✅ | ✅ |
+| Read the current cycle's full lead list (the portal derives its dashboard and "Copiar CSV" from it) | ✅ | ✅ | ✅ |
+| IA and analytics pages (feature 002) | ✅ | ✅ | ✅ |
 | Manage catalogs (programs, admission cycles) | ❌ | ✅ | ✅ |
 | Manage users | ❌ | ❌ | ✅ |
 | Run Excel import | ❌ | ❌ | ✅ |
@@ -254,7 +285,8 @@ All indicators can be filtered by admission cycle, program, channel and date ran
 | Stage-to-stage conversion | reached(stage n+1) ÷ reached(stage n) |
 | First response time | median and p90 of `first_contacted_at − created_at` |
 | Loss reasons | Count of `LOST` leads by `loss_reason` code |
-| Unattended leads | Open leads that are currently stale (see §6) |
+| Unattended leads | `NEW` leads past the unattended threshold (see §6) |
+| Leads without program | Leads with no program are grouped as "Por definir" in per-program figures |
 
 ## 9. Deduplication
 
@@ -267,6 +299,7 @@ On every lead creation (web, manual, import):
 3. If an **open** lead already exists for the same program and cycle, do not create another one.
    Add an automatic `FollowUpNote` ("Se volvió a registrar vía formulario web") and update
    `last_activity_at`.
-4. If the email matches one prospect and the phone matches a different one, create a new prospect
-   and flag a possible duplicate for staff review. **[validate]**: a merge tool is deferred
-   after the MVP.
+4. If the email matches one prospect and the phone matches a different one, reuse the
+   **email-matched** prospect and flag the lead `possible_duplicate` for staff review. Normalized
+   email and phone are each unique among prospects. A merge tool is deferred until after the
+   MVP. *(Changed 2026-11-30 in feature 001's research: R6.)*
