@@ -1,0 +1,522 @@
+openapi: 3.0.3
+info:
+  title: Posgrado FISI Admissions CRM API
+  version: "1.0.0-feature-001"
+  description: |
+    Contract for feature 001 (frontend integration API), approved by the frontend team on
+    2026-11-30. It mirrors the frontend client in `src/lib/services/repositorio.ts` and
+    `mapeo.ts` (repo SebastianAyala201/posgrado-fisi-crm). User-facing messages are in Spanish.
+    All datetimes are ISO 8601 UTC with a `Z` suffix. Clients must ignore unknown fields.
+servers:
+  - url: http://localhost:8000
+    description: Local Docker Compose
+  - url: https://{service}.onrender.com
+    description: Render staging (feature 005)
+    variables:
+      service:
+        default: crm-backend-stg
+tags:
+  - name: registration
+  - name: auth
+  - name: leads
+  - name: health
+
+paths:
+  /api/v1/registrations/:
+    post:
+      tags: [registration]
+      operationId: createRegistration
+      summary: Register interest (public form) or quick-add a prospect (staff)
+      description: |
+        **Anonymous** (public form): requires `turnstile_token`, throttled per IP (3/min, 10/h).
+        **With a staff Bearer token** (portal quick-add): no Turnstile, consent recorded as given
+        to staff, emails at `sin-correo.local` treated as absent, `channel` required.
+        The response has the same shape whether the lead is new or an existing open lead
+        (`id` is the lead's random public code).
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationRequest' }
+            examples:
+              publicForm:
+                value:
+                  first_name: María
+                  last_name: Quispe Rojas
+                  email: maria@example.com
+                  phone: "987654321"
+                  program: mia
+                  channel: instagram
+                  preferred_contact: whatsapp
+                  message: ¿Tienen horarios de fin de semana?
+                  consent: true
+                  promo_opt_in: false
+                  turnstile_token: XXXX.DUMMY.TOKEN.XXXX
+              staffQuickAdd:
+                value:
+                  first_name: Jorge
+                  last_name: Huamán
+                  email: 987111222@sin-correo.local
+                  phone: "987111222"
+                  program: orientacion
+                  channel: whatsapp
+                  preferred_contact: whatsapp
+      responses:
+        '201':
+          description: Registered (new or existing open lead)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationResponse' }
+              example:
+                id: PG-7K3M9Q
+                message: ¡Gracias! Hemos recibido tu registro. Te enviaremos la información a tu correo.
+        '400': { $ref: '#/components/responses/ValidationOrCaptchaError' }
+        '401': { $ref: '#/components/responses/NotAuthenticated' }
+        '429': { $ref: '#/components/responses/Throttled' }
+
+  /api/v1/auth/token/:
+    post:
+      tags: [auth]
+      operationId: obtainToken
+      summary: Staff sign-in
+      description: |
+        `username` carries the staff email (the frontend's field name). Returns one access token
+        valid for 8 hours. There is no refresh endpoint (ADR-0010). Throttled per IP (5/min) and
+        per account (10/h).
+      security: [{}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenRequest' }
+            example: { username: personal@posgrado.demo, password: "********" }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+              example: { access: eyJhbGciOi..., name: Mesa de admisión, role: personal }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401':
+          description: Wrong credentials, inactive user or not staff (same message for all)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              example:
+                error: { code: invalid_credentials, message: Usuario o contraseña incorrectos, request_id: a1b2c3d4 }
+        '429': { $ref: '#/components/responses/Throttled' }
+
+  /api/v1/leads/:
+    get:
+      tags: [leads]
+      operationId: listLeads
+      summary: All leads of a cycle, with notes and stage history
+      description: |
+        Not paginated (about 1,000 leads per cycle). The portal derives its dashboard, list,
+        Kanban and detail views from this response. Ordered by `created_at` descending.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: cycle
+          in: query
+          required: false
+          description: Admission cycle code (default the current cycle)
+          schema: { type: string, example: 2027-I }
+      responses:
+        '200':
+          description: Leads
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Lead' }
+        '401': { $ref: '#/components/responses/NotAuthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/leads/{id}/:
+    parameters:
+      - $ref: '#/components/parameters/LeadId'
+    patch:
+      tags: [leads]
+      operationId: updateLeadFollowUp
+      summary: Set, change or clear the next follow-up date
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FollowUpRequest' }
+            example: { follow_up_at: "2027-01-20T14:00:00Z" }
+      responses:
+        '200': { $ref: '#/components/responses/LeadOk' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/NotAuthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/leads/{id}/stage/:
+    parameters:
+      - $ref: '#/components/parameters/LeadId'
+    post:
+      tags: [leads]
+      operationId: changeLeadStage
+      summary: Move a lead in the funnel
+      description: |
+        Allowed moves: new→contacted|lost, contacted→follow_up|enrolled|lost,
+        follow_up→enrolled|lost, enrolled→exam|lost, exam→interview|lost, interview→admitted|lost,
+        lost→follow_up (reopen). `loss_reason` is required for `lost`. An empty string means none.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StageChangeRequest' }
+            examples:
+              advance: { value: { stage: contacted, loss_reason: "" } }
+              lose: { value: { stage: lost, loss_reason: cost } }
+      responses:
+        '200': { $ref: '#/components/responses/LeadOk' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/NotAuthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Move not allowed from the current stage
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              example:
+                error: { code: invalid_transition, message: No se puede mover de «Nuevo» a «Inscrito»., request_id: a1b2c3d4 }
+
+  /api/v1/leads/{id}/notes/:
+    parameters:
+      - $ref: '#/components/parameters/LeadId'
+    post:
+      tags: [leads]
+      operationId: addLeadNote
+      summary: Append an interaction or internal note
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteRequest' }
+            example: { kind: call, body: Se envió el brochure y consultó por facilidades de pago. }
+      responses:
+        '201': { $ref: '#/components/responses/LeadCreated' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/NotAuthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /health/live:
+    get:
+      tags: [health]
+      operationId: healthLive
+      summary: Process is up (no database access)
+      security: [{}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string, example: ok } } }
+
+  /health/ready:
+    get:
+      tags: [health]
+      operationId: healthReady
+      summary: Database reachable
+      security: [{}]
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string, example: ok } } }
+        '503':
+          description: Database unavailable
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string, example: unavailable } } }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    LeadId:
+      name: id
+      in: path
+      required: true
+      description: Lead public code
+      schema: { type: string, pattern: '^PG-[2-9A-HJKMNP-Z]{6}$', example: PG-7K3M9Q }
+
+  schemas:
+    Stage:
+      type: string
+      enum: [new, contacted, follow_up, enrolled, exam, interview, admitted, lost]
+    Channel:
+      type: string
+      enum: [facebook, instagram, linkedin, tiktok, whatsapp, web, referral]
+    ContactMethod:
+      type: string
+      enum: [whatsapp, email, phone]
+    NoteKind:
+      type: string
+      enum: [whatsapp, call, email, note]
+    LossReason:
+      type: string
+      enum: [cost, schedule, other_university, requirements, postponed, unresponsive]
+
+    RegistrationRequest:
+      type: object
+      required: [first_name, last_name, program]
+      properties:
+        first_name: { type: string, minLength: 2, maxLength: 100 }
+        last_name: { type: string, minLength: 2, maxLength: 100 }
+        email:
+          type: string
+          maxLength: 254
+          description: Required for anonymous requests. Staff may send `<phone>@sin-correo.local` (treated as absent).
+        phone:
+          type: string
+          description: 9-digit Peruvian mobile (`9XXXXXXXX`) or `+51` format. Required unless `preferred_contact` is `email` (anonymous). Always required for staff.
+        program:
+          type: string
+          description: Program code (`mgti, msw, mia, madi, mcs, dis, ddt`) or `orientacion` for "Por definir"
+          example: mia
+        channel:
+          allOf: [{ $ref: '#/components/schemas/Channel' }]
+          description: Defaults to `web` for anonymous requests. Required for staff.
+        preferred_contact:
+          allOf: [{ $ref: '#/components/schemas/ContactMethod' }]
+          default: whatsapp
+        message: { type: string, maxLength: 500 }
+        consent:
+          type: boolean
+          description: Must be `true` for anonymous requests. The server records the time and text version (`v1-2026-11`).
+        promo_opt_in: { type: boolean, default: false }
+        utm_source: { type: string, maxLength: 100 }
+        utm_medium: { type: string, maxLength: 100 }
+        utm_campaign: { type: string, maxLength: 100 }
+        turnstile_token:
+          type: string
+          description: Cloudflare Turnstile token. Required for anonymous requests.
+
+    RegistrationResponse:
+      type: object
+      required: [id, message]
+      properties:
+        id: { type: string, example: PG-7K3M9Q }
+        message: { type: string }
+
+    TokenRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, description: Staff email }
+        password: { type: string, format: password }
+
+    TokenResponse:
+      type: object
+      required: [access, name, role]
+      properties:
+        access: { type: string, description: 'JWT, valid 8 hours' }
+        name: { type: string }
+        role: { type: string, enum: [personal, director] }
+
+    FollowUpRequest:
+      type: object
+      required: [follow_up_at]
+      properties:
+        follow_up_at: { type: string, format: date-time, nullable: true }
+
+    StageChangeRequest:
+      type: object
+      required: [stage]
+      properties:
+        stage: { $ref: '#/components/schemas/Stage' }
+        loss_reason:
+          type: string
+          description: A `LossReason` code. Required when `stage` is `lost`. Empty string or null otherwise.
+          nullable: true
+
+    NoteRequest:
+      type: object
+      required: [kind, body]
+      properties:
+        kind: { $ref: '#/components/schemas/NoteKind' }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+
+    Note:
+      type: object
+      required: [id, kind, body, created_at, author]
+      properties:
+        id: { type: integer, description: 'Opaque, unique within the lead' }
+        kind: { $ref: '#/components/schemas/NoteKind' }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+        author: { type: string, description: 'Staff display name, or "Sistema"' }
+
+    Transition:
+      type: object
+      required: [from_stage, to_stage, created_at, actor, loss_reason]
+      properties:
+        from_stage:
+          allOf: [{ $ref: '#/components/schemas/Stage' }]
+          nullable: true
+        to_stage: { $ref: '#/components/schemas/Stage' }
+        created_at: { type: string, format: date-time }
+        actor: { type: string, description: 'Staff display name, "Formulario web" or "Importación"' }
+        loss_reason:
+          allOf: [{ $ref: '#/components/schemas/LossReason' }]
+          nullable: true
+
+    Consent:
+      type: object
+      required: [at, version]
+      properties:
+        at: { type: string, format: date-time }
+        version: { type: string, example: v1-2026-11 }
+
+    Lead:
+      type: object
+      required:
+        - id
+        - first_name
+        - last_name
+        - email
+        - phone
+        - program
+        - channel
+        - preferred_contact
+        - message
+        - promo_opt_in
+        - stage
+        - loss_reason
+        - created_at
+        - last_activity_at
+        - first_contacted_at
+        - first_response_hours
+        - follow_up_at
+        - possible_duplicate
+        - consent
+        - notes
+        - transitions
+      properties:
+        id: { type: string, example: PG-7K3M9Q }
+        first_name: { type: string }
+        last_name: { type: string }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true, description: 'E.164, for example +51987654321' }
+        program: { type: string, nullable: true, description: Program code. Null means Por definir. }
+        channel: { $ref: '#/components/schemas/Channel' }
+        preferred_contact: { $ref: '#/components/schemas/ContactMethod' }
+        message: { type: string, description: Empty string when none }
+        promo_opt_in: { type: boolean }
+        stage: { $ref: '#/components/schemas/Stage' }
+        loss_reason:
+          allOf: [{ $ref: '#/components/schemas/LossReason' }]
+          nullable: true
+        created_at: { type: string, format: date-time }
+        last_activity_at: { type: string, format: date-time }
+        first_contacted_at: { type: string, format: date-time, nullable: true }
+        first_response_hours: { type: number, nullable: true, example: 4.3 }
+        follow_up_at: { type: string, format: date-time, nullable: true }
+        possible_duplicate: { type: boolean }
+        consent: { $ref: '#/components/schemas/Consent' }
+        notes:
+          type: array
+          description: Newest first
+          items: { $ref: '#/components/schemas/Note' }
+        transitions:
+          type: array
+          description: Newest first
+          items: { $ref: '#/components/schemas/Transition' }
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+              enum: [validation_error, captcha_failed, invalid_credentials, not_authenticated, permission_denied, not_found, invalid_transition, throttled, server_error]
+            message: { type: string, description: 'Spanish, safe to show' }
+            details:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }
+            request_id: { type: string }
+
+  responses:
+    LeadOk:
+      description: Updated lead
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Lead' }
+    LeadCreated:
+      description: Note added; returns the updated lead
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Lead' }
+    ValidationError:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error:
+              code: validation_error
+              message: Algunos datos no son válidos.
+              details: { email: [Revisa tu correo] }
+              request_id: a1b2c3d4
+    ValidationOrCaptchaError:
+      description: Invalid input, missing consent, or failed bot check
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          examples:
+            consent:
+              value:
+                error:
+                  code: validation_error
+                  message: Algunos datos no son válidos.
+                  details: { consent: [Debes aceptar el tratamiento de tus datos personales.] }
+                  request_id: a1b2c3d4
+            captcha:
+              value:
+                error: { code: captcha_failed, message: No pudimos verificar que no eres un robot. Intenta de nuevo., request_id: a1b2c3d4 }
+    NotAuthenticated:
+      description: Missing, invalid or expired token (the portal returns to its login page)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error: { code: not_authenticated, message: Tu sesión expiró. Vuelve a ingresar., request_id: a1b2c3d4 }
+    NotFound:
+      description: Unknown lead or cycle
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error: { code: not_found, message: No encontramos el interesado., request_id: a1b2c3d4 }
+    Throttled:
+      description: Too many requests
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error: { code: throttled, message: Demasiados intentos. Vuelve a intentarlo en 60 segundos., request_id: a1b2c3d4 }
