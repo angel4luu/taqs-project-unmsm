@@ -7,6 +7,9 @@ DEBUG = False
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
+# Tests run without `collectstatic`, so there is no static directory to scan.
+WHITENOISE_AUTOREFRESH = True
+
 # Never call Cloudflare from tests.
 TURNSTILE_VERIFIER = "apps.intake.turnstile.FakeVerifier"
 

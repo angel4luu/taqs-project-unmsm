@@ -27,14 +27,21 @@ INSTALLED_APPS = [
     "corsheaders",
     "apps.core",
     "apps.accounts",
+    "apps.catalog",
+    "apps.leads",
 ]
 
 MIDDLEWARE = [
+    # First, so that every response and log line carries the request ID.
+    "apps.core.middleware.RequestIDMiddleware",
+    "apps.core.logging.AccessLogMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.gzip.GZipMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    # After CommonMiddleware, so the CORS middleware (placed before it) covers its response.
+    "apps.core.middleware.BodySizeLimitMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -93,7 +100,53 @@ STORAGES = {
 # Request body limit (R13).
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10240
 
-REST_FRAMEWORK = {}
+REST_FRAMEWORK = {
+    "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    # The backend renders no HTML of its own, so there is no browsable API.
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Trusted proxies in front of the app, used to find the client IP when throttling.
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=1),
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Posgrado FISI Admissions CRM API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    # The bearer security scheme is declared in apps/core/schema.py.
+    "ENUM_NAME_OVERRIDES": {
+        "Stage": "apps.leads.domain.Stage.choices",
+        "Channel": "apps.leads.domain.Channel.choices",
+        "ContactMethod": "apps.leads.domain.ContactMethod.choices",
+        "NoteKind": "apps.leads.domain.NoteKind.choices",
+        "LossReason": "apps.leads.domain.LossReason.choices",
+    },
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "config.schema.add_shared_components",
+    ],
+}
+
+# JSON logs on stdout. Request bodies and personal data are never logged (R15).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"request_id": {"()": "apps.core.logging.RequestIDFilter"}},
+    "formatters": {"json": {"()": "apps.core.logging.JsonFormatter"}},
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "filters": ["request_id"],
+            "formatter": "json",
+        }
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+    # Replace Django's default handlers (including e-mails to admins).
+    "loggers": {"django": {"handlers": [], "level": "INFO", "propagate": True}},
+}
 
 # Project settings
 CONSENT_TEXT_VERSION = env("CONSENT_TEXT_VERSION", default="v1-2026-11")
