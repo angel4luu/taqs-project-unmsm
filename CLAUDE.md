@@ -7,10 +7,12 @@ Guidance for Claude Code when working in this repository.
 The **backend** of an admissions CRM for the Unidad de Posgrado (UPG), Facultad de Ingeniería
 de Sistemas e Informática (FISI), UNMSM. It provides:
 
-- a public, anonymous REST API (`/api/v1/`) used by the **public registration site**, which lives
-  in a separate frontend repository (Next.js, deployed on Vercel)
-- the **staff CRM UI built on the Django admin** (`/gestion/`): lead list, Kanban board, notes,
-  and Director reports
+- a public, anonymous REST API (`/api/v1/`) used by the **public registration site**, and an
+  authenticated **staff REST API** (JWT) used by the **staff portal** (`/portal/`). Both UIs live
+  in a separate frontend repository (Next.js, deployed on Vercel at
+  `posgrado-fisi-crm.vercel.app`) (ADR-0009, ADR-0010)
+- the **Django admin** (`/gestion/`), only for superusers (users, import, anonymization) and the
+  Director's catalog management. Do not build Kanban or report pages in the admin.
 
 Do not build public pages here.
 
@@ -39,7 +41,7 @@ Key facts from it:
    - `domain-model.md`: glossary, entities, funnel state machine, follow-up rules, roles,
      indicators, deduplication
    - `api-guidelines.md`: versioning, naming, pagination, error envelope, security
-   - `roadmap.md`: ordered Spec Kit features 001–008 across the 3 sprints
+   - `roadmap.md`: ordered Spec Kit features 001–005 across the 3 sprints
 3. `docs/adr/`: architecture decisions. `Accepted` ADRs are binding; deviating from one needs a
    new ADR.
 4. `specs/NNN-feature/`: the spec, plan, tasks and contracts of the feature in progress.
@@ -59,15 +61,21 @@ Features are developed with Spec Kit skills, in order:
 
 - Python 3.12, Django 5.2 LTS, Django REST Framework, drf-spectacular (OpenAPI), PostgreSQL 16.
 - pytest + pytest-django + factory_boy, uv, ruff.
-- Staff auth: Django admin sessions. Public API: anonymous, protected by Cloudflare Turnstile and
-  DRF throttling (database cache). JWT is deferred.
+- Staff API auth: JWT (simplejwt), one 8-hour access token with no refresh (demo-data MVP), sent
+  in the `Authorization` header. Admin: Django sessions. Public API: anonymous, protected by
+  Cloudflare Turnstile and DRF throttling (database cache).
 - Email through Django's email backend, behind the `notifications` adapter. Scheduled work runs
-  as management commands in Cloud Run jobs triggered by Cloud Scheduler. **No Celery or Redis.**
+  as management commands from one Render cron job (`run_scheduled_jobs`). **No Celery or Redis.**
 - Docker Compose for local development (`web`, `db`, `mailpit`); the frontend team uses it too.
   Turnstile uses test keys locally.
-- The MVP ends with **one GCP staging deployment** (Cloud Run + Cloud SQL, `southamerica-west1`)
-  that holds **demo data only**. There is no production environment in the MVP.
-- GitHub Actions runs CI on every PR. CD to staging is added in feature 008.
+- The MVP ends with **one Render staging deployment** (Docker web service + Render Postgres 16 +
+  cron job, `render.yaml`, region `virginia`) that holds **demo data only**. There is no production
+  environment in the MVP (ADR-0011).
+- GitHub Actions runs CI on every PR. Render auto-deploys `main` after checks pass (set up in
+  feature 005).
+- **The API contract is the frontend's existing client** (`src/lib/services/mapeo.ts` and
+  `repositorio.ts` in `SebastianAyala201/posgrado-fisi-crm`). Match its field names and lowercase
+  codes. The frontend's only required change is the Turnstile widget.
 - Settings come from environment variables. Never commit secrets or `.env`.
 
 ## Domain glossary (Spanish term → code name)
@@ -79,14 +87,18 @@ The full version is in `docs/architecture/domain-model.md`.
 | Interesado | `Prospect` | A person (deduplicated by normalized email/phone) |
 | Interés / oportunidad | `Lead` | A prospect's interest in one program in one cycle. **The funnel stage lives here.** |
 | Postulante | derived | A lead that reached `ENROLLED` or a later stage |
-| Canal de captación | `Channel` (TextChoices) | FACEBOOK, INSTAGRAM, LINKEDIN, TIKTOK, WHATSAPP, WEBSITE, … |
+| Canal de captación | `Channel` (TextChoices) | FACEBOOK, INSTAGRAM, LINKEDIN, TIKTOK, WHATSAPP, WEB, REFERRAL (values `facebook` … `referral`) |
 | Programa / Proceso de admisión | `Program` / `AdmissionCycle` | Catalogs |
 | Etapa | `Stage` | NEW → CONTACTED → FOLLOW_UP → ENROLLED → EXAM → INTERVIEW → ADMITTED, plus LOST |
 | Cambio de etapa | `StageTransition` | Append-only history |
 | Nota de seguimiento | `FollowUpNote` | Append-only follow-up log |
 | Motivo de no conversión | `LossReason` (TextChoices) | Required when moving a lead to LOST |
 | Consentimiento | `Prospect.consent_at`, `consent_text_version`, `promo_opt_in` | Required to store a prospect |
-| Director de Posgrado / Personal UPG | Groups `Director` / `Personal UPG` | Staff roles |
+| Director de Posgrado / Personal UPG | Groups `Director` / `Personal UPG` | Staff roles (`director` / `personal` in the API) |
+
+The frontend uses Spanish names internally (`nombres`, `etapa: "nuevo"`…) and translates them
+itself to the API's English snake_case fields and lowercase codes (`stage: "follow_up"`). The
+exact contract is in `specs/001-frontend-integration-api/frontend-alignment.md` §3.
 
 ## Conventions
 
