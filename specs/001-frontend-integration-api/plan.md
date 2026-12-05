@@ -52,7 +52,7 @@ openapi-core, ruff, pre-commit. Managed by uv (R2).
 
 - registration p95 < 1 s on a warm server (SC-002)
 - the full current-cycle list (about 1,000 leads with notes and history) in < 2 s, with a
-  constant 3 queries (SC-007)
+  constant 3 data queries plus the auth lookups (user and groups) (SC-007, T076)
 
 **Constraints**:
 
@@ -86,8 +86,10 @@ No NEEDS CLARIFICATION remains. All unknowns are resolved in [research.md](resea
 | **Quality gates**: ruff, format, pytest + coverage, `makemigrations --check`, schema without warnings | Wired in CI in the foundational phase (quickstart §2) | ✅ |
 | **Environments**: local Docker Compose; demo data only on staging | `seed_demo_data` refuses to run unless `DEMO_DATA_ALLOWED`. No real data in fixtures. | ✅ |
 
-**Post-design re-check (after Phase 1)**: ✅ no violations. Two design choices worth recording,
-neither of which is a constitution violation:
+**Post-design re-check (after Phase 1)**: ✅ no unrecorded violations. Four literal deviations
+from the constitution's wording were found by `/speckit-analyze` (D1, D2, D3, D5) and are recorded
+in [Complexity Tracking](#complexity-tracking). Two more design choices worth recording, neither
+of which is a constitution violation:
 
 1. The unpaginated `GET /leads/`. It is a guideline exception, documented in api-guidelines §4.
 2. The split-match dedup rule now reuses the email-matched prospect instead of creating a new one.
@@ -171,4 +173,12 @@ tests/
 
 ## Complexity Tracking
 
-No constitution violations. Nothing to justify.
+Four deviations from the literal wording of constitution v1.1.0, found by `/speckit-analyze`.
+Each is **pending team decision / constitution PATCH** (Governance: two approvals).
+
+| ID | Deviation | Constitution text | Justification | Simpler alternative rejected | Status |
+|---|---|---|---|---|---|
+| D1 | `POST /api/v1/auth/token/` and `/health/live`, `/health/ready` are public, besides registration | IV: "Public endpoints MUST be limited to registration and MUST be rate-limited and protected against bots" | Sign-in cannot require a credential. Login is throttled per IP (`5/min`) and per account (`10/hour`) and returns one generic error (T050, T051). Health checks expose no data and are needed by the platform (constitution, Observability). | Turnstile on login: needs a frontend change to the sign-in screen, which the spec rules out (only the registration widget is agreed). | Pending team decision / constitution PATCH |
+| D2 | `Channel` has the 7 contract values `facebook, instagram, linkedin, tiktok, whatsapp, web, referral`; no `front_desk` or `other` | II: channels "Facebook, Instagram, LinkedIn, TikTok, WhatsApp, web form, front desk, other" | The frontend client (`mapeo.ts`) is the reference contract (constitution I) and sends only these 7 values. | Adding `front_desk`/`other` now: changes the approved contract without frontend agreement. | Pending team decision / constitution PATCH |
+| D3 | No free-text field on the loss reason; staff write the free-text detail as a `FollowUpNote` at the same time as the move to `lost` | II: lost requires "a reason from a defined catalogue (plus optional free text)" | The contract's `StageChangeRequest` has only `stage` and `loss_reason`. The note keeps the text in the append-only log with author and time. | A `loss_detail` field: changes the approved contract and the frontend. | Pending team decision / constitution PATCH |
+| D5 | The DRF default permission is `IsStaffRole` (authenticated and in `Director` or `Personal UPG`), not `IsAuthenticated` | Technology Stack › Auth: "DRF defaults to `IsAuthenticated`" | Stricter than the constitution: deny by default for authenticated users with no role (FR-013). CLAUDE.md already states it. | `IsAuthenticated`: lets a role-less account call staff endpoints. | Pending team decision / constitution PATCH |

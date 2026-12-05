@@ -69,6 +69,13 @@ def test_lead_defaults():
     )
 
 
+def test_transition_is_not_a_correction_by_default():
+    """FR-018: reports exclude corrections, so a normal move must not be marked as one."""
+    transition = StageTransitionFactory()
+
+    assert StageTransition.objects.get(pk=transition.pk).is_correction is False
+
+
 def test_public_id_is_unique():
     LeadFactory(public_id="PG-AAAAAA")
 
