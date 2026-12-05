@@ -32,6 +32,7 @@ class ErrorEnvelopeSerializer(serializers.Serializer):
 _DESCRIPTIONS = {
     400: "Invalid input or failed bot check",
     401: "Missing, invalid or expired credentials",
+    403: "The signed-in user has no staff role",
     404: "Unknown lead or cycle",
     409: "Move not allowed from the current stage",
     429: "Too many requests (see the Retry-After header)",

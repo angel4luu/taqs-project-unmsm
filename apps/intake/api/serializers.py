@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 
+from django.conf import settings
 from rest_framework import serializers
 
 from apps.catalog.selectors import get_active_program
@@ -19,6 +20,7 @@ INVALID_LAST_NAME = "Escribe tus apellidos"
 INVALID_EMAIL = "Revisa tu correo"
 INVALID_PHONE = "Celular de 9 dígitos que empiece con 9"
 INVALID_CHANNEL = "Canal no válido"
+CHANNEL_REQUIRED = "Elige el canal de captación"
 MESSAGE_TOO_LONG = "El mensaje no puede superar 500 caracteres"
 
 
@@ -29,6 +31,13 @@ def _every_error(message: str) -> dict[str, str]:
 
 
 class RegistrationSerializer(serializers.Serializer):
+    """Pass `context={"staff": True}` for a registration made by a signed-in staff member.
+
+    Staff skip the bot check and the consent field (the server records the consent, and only an
+    explicit `false` is refused), must give a channel and a phone, and may send a placeholder
+    email, which is stored as no email.
+    """
+
     first_name = serializers.CharField(
         min_length=2, max_length=100, error_messages=_every_error(INVALID_FIRST_NAME)
     )
@@ -83,21 +92,32 @@ class RegistrationSerializer(serializers.Serializer):
         help_text="Cloudflare Turnstile token. Required for anonymous requests.",
     )
 
+    @property
+    def is_staff(self) -> bool:
+        return bool(self.context.get("staff"))
+
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
             # So that the conditional rules below also run for absent fields, and every error
             # is reported at once.
-            data = {"email": "", "phone": "", "consent": False, **data}
+            defaults = {"email": "", "phone": "", "consent": self.is_staff}
+            if self.is_staff:
+                defaults["channel"] = ""
+            data = {**defaults, **data}
         return super().to_internal_value(data)
 
     def validate_email(self, value):
+        if self.is_staff:
+            # No email is fine, and so is the portal's placeholder `<phone>@sin-correo.local`.
+            placeholder = "@" + settings.PLACEHOLDER_EMAIL_DOMAIN
+            return "" if value.lower().endswith(placeholder) else value
         if not value:
             raise serializers.ValidationError(INVALID_EMAIL)
         return value
 
     def validate_phone(self, value):
         email_preferred = self.initial_data.get("preferred_contact") == ContactMethod.EMAIL
-        if not value and email_preferred:
+        if not value and email_preferred and not self.is_staff:
             return value
         if normalize_phone(value) is None:
             raise serializers.ValidationError(INVALID_PHONE)
@@ -109,6 +129,8 @@ class RegistrationSerializer(serializers.Serializer):
         return value
 
     def validate_channel(self, value):
+        if self.is_staff and not value:
+            raise serializers.ValidationError(CHANNEL_REQUIRED)
         return value or Channel.WEB
 
     def validate_preferred_contact(self, value):

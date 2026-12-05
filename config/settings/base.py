@@ -184,3 +184,4 @@ PLACEHOLDER_EMAIL_DOMAIN = env("PLACEHOLDER_EMAIL_DOMAIN", default="sin-correo.l
 TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
 TURNSTILE_VERIFIER = env("TURNSTILE_VERIFIER", default="apps.intake.turnstile.verify")
 DEMO_DATA_ALLOWED = env.bool("DEMO_DATA_ALLOWED", default=False)
+DEMO_USER_PASSWORD = env("DEMO_USER_PASSWORD", default="")

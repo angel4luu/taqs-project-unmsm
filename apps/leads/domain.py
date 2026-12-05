@@ -7,12 +7,16 @@ from django.db import models
 # "Aún no lo decido": a program choice that is never stored. The lead has no program.
 ORIENTATION = "orientacion"
 INVALID_PROGRAM = "Elige un programa o la opción de orientación"
+LOSS_REASON_REQUIRED = "Indica el motivo de no conversión"
+INVALID_LOSS_REASON = "Motivo de no conversión no válido"
+INVALID_STAGE = "Etapa no válida"
 CONSENT_REQUIRED = "Debes aceptar el tratamiento de tus datos personales."
 
 # Without the look-alikes 0/O, 1/I and L, so the code can be read over the phone (R5).
 PUBLIC_ID_PREFIX = "PG-"
 PUBLIC_ID_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 PUBLIC_ID_LENGTH = 6
+PUBLIC_ID_PATTERN = r"^PG-[2-9A-HJKMNP-Z]{6}$"
 
 
 def generate_public_id() -> str:

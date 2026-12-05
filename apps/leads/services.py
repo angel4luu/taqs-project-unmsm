@@ -6,18 +6,26 @@ from dataclasses import dataclass
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.http import Http404
 from django.utils import timezone
 
 from apps.catalog.models import Program
 from apps.catalog.selectors import get_active_program, get_current_cycle
+from apps.core.exceptions import InvalidTransition
 from apps.leads.domain import (
+    CLOSED_STAGES,
     CONSENT_REQUIRED,
+    INVALID_LOSS_REASON,
     INVALID_PROGRAM,
+    INVALID_STAGE,
+    LOSS_REASON_REQUIRED,
     ORIENTATION,
+    TRANSITIONS,
     Channel,
     ConsentSource,
     ContactMethod,
     CreatedVia,
+    LossReason,
     NoteKind,
     Stage,
     generate_public_id,
@@ -193,3 +201,48 @@ def _add_system_note(lead: Lead, body: str) -> FollowUpNote:
     return FollowUpNote.objects.create(
         lead=lead, kind=NoteKind.NOTE, is_system=True, body=body, author_label=SYSTEM_AUTHOR
     )
+
+
+@transaction.atomic
+def change_stage(public_id: str, to_stage: str, *, actor, loss_reason: str | None = None) -> Lead:
+    """Moves a lead in the funnel. The only code that may change `Lead.stage` (R7).
+
+    The row is locked, so concurrent moves run one after the other and each is checked against
+    the result of the previous one.
+    """
+    lead = Lead.objects.select_for_update().filter(public_id=public_id).first()
+    if lead is None:
+        raise Http404
+    if to_stage not in Stage.values:
+        raise ValidationError({"stage": INVALID_STAGE})
+    current, target = Stage(lead.stage), Stage(to_stage)
+    if target not in TRANSITIONS[current]:
+        raise InvalidTransition(f"No se puede mover de «{current.label}» a «{target.label}».")
+
+    reason = loss_reason or None
+    if target == Stage.LOST:
+        if reason is None:
+            raise ValidationError({"loss_reason": LOSS_REASON_REQUIRED})
+        if reason not in LossReason.values:
+            raise ValidationError({"loss_reason": INVALID_LOSS_REASON})
+    else:
+        reason = None
+
+    now = timezone.now()
+    if current == Stage.NEW and lead.first_contacted_at is None:
+        lead.first_contacted_at = now
+    if target in CLOSED_STAGES:
+        lead.follow_up_at = None
+    lead.stage = target
+    lead.loss_reason = reason
+    lead.last_activity_at = now
+    lead.save()
+    StageTransition.objects.create(
+        lead=lead,
+        from_stage=current,
+        to_stage=target,
+        loss_reason=reason,
+        actor=actor,
+        actor_label=actor.display_name,
+    )
+    return lead

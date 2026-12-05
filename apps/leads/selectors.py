@@ -1,8 +1,12 @@
 """Read queries over prospects and leads."""
 
+from django.db.models import F, Prefetch, QuerySet, Window
+from django.db.models.functions import RowNumber
+from django.http import Http404
+
 from apps.catalog.models import AdmissionCycle, Program
 from apps.leads.domain import CLOSED_STAGES
-from apps.leads.models import Lead, Prospect
+from apps.leads.models import FollowUpNote, Lead, Prospect, StageTransition
 
 
 def find_prospect_by_email(email_normalized: str | None) -> Prospect | None:
@@ -26,3 +30,34 @@ def find_open_lead(
         .exclude(stage__in=CLOSED_STAGES)
         .first()
     )
+
+
+def _with_history(leads: QuerySet[Lead]) -> QuerySet[Lead]:
+    """Prospect and program in the same query, notes and transitions newest first: 3 in all."""
+    # `ordinal` numbers a lead's notes from 1 (oldest) so that the API can give each one an id
+    # that is unique within its lead, without exposing the UUID key.
+    ordinal = Window(
+        RowNumber(), partition_by=F("lead_id"), order_by=[F("created_at").asc(), F("id").asc()]
+    )
+    notes = FollowUpNote.objects.annotate(ordinal=ordinal).order_by("-created_at", "-id")
+    transitions = StageTransition.objects.order_by("-created_at", "-id")
+    return leads.select_related("prospect", "program").prefetch_related(
+        Prefetch("notes", notes), Prefetch("transitions", transitions)
+    )
+
+
+def leads_for_cycle(cycle_code: str | None = None) -> QuerySet[Lead]:
+    """The leads of a cycle (the current one by default), newest first."""
+    if cycle_code:
+        leads = Lead.objects.filter(cycle__code=cycle_code)
+    else:
+        leads = Lead.objects.filter(cycle__is_current=True)
+    return _with_history(leads).order_by("-created_at", "-id")
+
+
+def get_lead(public_id: str) -> Lead:
+    """One lead with its history. Raises `Http404` (mapped to 404 `not_found`) if unknown."""
+    lead = _with_history(Lead.objects.filter(public_id=public_id)).first()
+    if lead is None:
+        raise Http404
+    return lead
