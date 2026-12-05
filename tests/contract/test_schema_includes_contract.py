@@ -102,7 +102,6 @@ def test_shared_components_match_the_contract(generated, name):
     assert component_differences(generated, name) == []
 
 
-@pytest.mark.xfail(strict=False, reason="endpoints land in US1–US4; mark removed in T073")
 def test_schema_includes_the_whole_contract(generated):
     found = []
     for name in CONTRACT["components"]["schemas"]:

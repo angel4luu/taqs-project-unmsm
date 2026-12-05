@@ -53,6 +53,9 @@ DJANGO_SETTINGS_MODULE = "config.settings.test"
 # No --reuse-db: transactional tests (concurrency, `transaction=True`) flush the database, and a
 # reused database would then be missing the data its migrations seed (catalog, groups).
 addopts = "--ds=config.settings.test"
+markers = [
+    "slow: wall-clock budgets (SC-002, SC-007); they only warn on CI runners",
+]
 
 # The 80% threshold is enforced by CI (`coverage report --fail-under=80`), not here.
 [tool.coverage.run]
