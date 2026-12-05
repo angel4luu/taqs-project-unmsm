@@ -15,10 +15,15 @@ from apps.core.exceptions import InvalidTransition
 from apps.leads.domain import (
     CLOSED_STAGES,
     CONSENT_REQUIRED,
+    CONTACT_NOTE_KINDS,
     INVALID_LOSS_REASON,
+    INVALID_NOTE_KIND,
     INVALID_PROGRAM,
     INVALID_STAGE,
     LOSS_REASON_REQUIRED,
+    NOTE_BODY_MAX_LENGTH,
+    NOTE_BODY_REQUIRED,
+    NOTE_BODY_TOO_LONG,
     ORIENTATION,
     TRANSITIONS,
     Channel,
@@ -198,9 +203,66 @@ def _violated_constraint(error: IntegrityError) -> str:
 
 def _add_system_note(lead: Lead, body: str) -> FollowUpNote:
     """An automatic entry in the follow-up log. It never counts as a contact."""
+    return _append_note(lead, NoteKind.NOTE, body, author=None, is_system=True)
+
+
+def _append_note(lead: Lead, kind: str, body: str, *, author, is_system=False) -> FollowUpNote:
+    """The one way a row enters the follow-up log. The caller updates the lead."""
     return FollowUpNote.objects.create(
-        lead=lead, kind=NoteKind.NOTE, is_system=True, body=body, author_label=SYSTEM_AUTHOR
+        lead=lead,
+        kind=kind,
+        is_system=is_system,
+        body=body,
+        author=author,
+        author_label=author.display_name if author else SYSTEM_AUTHOR,
     )
+
+
+def _lock_lead(public_id: str) -> Lead:
+    """The lead row, locked until the transaction ends. Raises `Http404` if unknown."""
+    lead = Lead.objects.select_for_update().filter(public_id=public_id).first()
+    if lead is None:
+        raise Http404
+    return lead
+
+
+@transaction.atomic
+def add_note(public_id: str, kind: str, body: str, *, actor) -> Lead:
+    """Appends a staff note to a lead's follow-up log (R10).
+
+    A contact note (WhatsApp, call or email) on a lead never contacted before sets
+    `first_contacted_at`; an internal note does not.
+    """
+    lead = _lock_lead(public_id)
+    if kind not in NoteKind.values:
+        raise ValidationError({"kind": INVALID_NOTE_KIND})
+    text = (body or "").strip()
+    if not text:
+        raise ValidationError({"body": NOTE_BODY_REQUIRED})
+    if len(text) > NOTE_BODY_MAX_LENGTH:
+        raise ValidationError({"body": NOTE_BODY_TOO_LONG})
+
+    note = _append_note(lead, kind, text, author=actor)
+    lead.last_activity_at = note.created_at
+    update_fields = ["last_activity_at", "updated_at"]
+    if kind in CONTACT_NOTE_KINDS and lead.first_contacted_at is None:
+        lead.first_contacted_at = note.created_at
+        update_fields.append("first_contacted_at")
+    lead.save(update_fields=update_fields)
+    return lead
+
+
+@transaction.atomic
+def set_follow_up(public_id: str, when, *, actor) -> Lead:
+    """Sets, changes or clears (`None`) the next follow-up date. Nothing else changes.
+
+    A past date is kept: the portal shows the lead as overdue. `actor` is kept for symmetry with
+    the other staff services and for a future audit entry.
+    """
+    lead = _lock_lead(public_id)
+    lead.follow_up_at = when
+    lead.save(update_fields=["follow_up_at", "updated_at"])
+    return lead
 
 
 @transaction.atomic
@@ -210,9 +272,7 @@ def change_stage(public_id: str, to_stage: str, *, actor, loss_reason: str | Non
     The row is locked, so concurrent moves run one after the other and each is checked against
     the result of the previous one.
     """
-    lead = Lead.objects.select_for_update().filter(public_id=public_id).first()
-    if lead is None:
-        raise Http404
+    lead = _lock_lead(public_id)
     if to_stage not in Stage.values:
         raise ValidationError({"stage": INVALID_STAGE})
     current, target = Stage(lead.stage), Stage(to_stage)

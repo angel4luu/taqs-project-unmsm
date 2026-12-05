@@ -5,17 +5,27 @@ nothing: the demo users are the marker.
 """
 
 import random
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.accounts.services import DIRECTOR_GROUP, PERSONAL_GROUP
 from apps.catalog.models import Program
-from apps.leads.domain import ORIENTATION, Channel, ConsentSource, LossReason, Stage
-from apps.leads.services import change_stage, register_lead
+from apps.leads.domain import (
+    CLOSED_STAGES,
+    ORIENTATION,
+    Channel,
+    ConsentSource,
+    LossReason,
+    NoteKind,
+    Stage,
+)
+from apps.leads.services import add_note, change_stage, register_lead, set_follow_up
 
 DIRECTOR_EMAIL = "director@posgrado.demo"
 PERSONAL_EMAIL = "personal@posgrado.demo"
@@ -68,6 +78,30 @@ MESSAGES = [
     "Trabajo a tiempo completo, ¿la modalidad es virtual?",
     "",
 ]
+# Invented follow-up log entries, by kind. No personal data.
+NOTE_BODIES = {
+    NoteKind.WHATSAPP: [
+        "Se envió el brochure por WhatsApp.",
+        "Respondió que revisará el brochure el fin de semana.",
+        "Consultó por facilidades de pago.",
+    ],
+    NoteKind.CALL: [
+        "Llamada: pidió detalles del plan de estudios.",
+        "Llamada sin respuesta; se volverá a intentar.",
+        "Llamada: confirmó interés y preguntó por el examen.",
+    ],
+    NoteKind.EMAIL: [
+        "Se envió por correo el cronograma de admisión.",
+        "Se respondió su consulta sobre requisitos por correo.",
+    ],
+    NoteKind.NOTE: [
+        "Pendiente de confirmar horario de trabajo.",
+        "Interesado en la modalidad virtual.",
+        "Volver a contactar después del cierre de mes.",
+    ],
+}
+# How the staff reached each preferred contact method.
+CONTACT_NOTE_KIND = {"whatsapp": NoteKind.WHATSAPP, "email": NoteKind.EMAIL, "phone": NoteKind.CALL}
 
 
 class Command(BaseCommand):
@@ -113,7 +147,9 @@ class Command(BaseCommand):
 
         for number, (stage, channel) in enumerate(zip(targets, channels, strict=True)):
             lead = self._register(rng, number, channel, programs, personal)
+            self._log_contact(rng, lead, stage, personal)
             self._walk(rng, lead, stage, personal, reasons[number % len(reasons)])
+            self._schedule(rng, number, lead, stage, personal)
         return len(targets)
 
     def _register(self, rng, number, channel, programs, personal):
@@ -149,3 +185,24 @@ class Command(BaseCommand):
         for step in steps:
             reason = loss_reason if step == Stage.LOST else None
             change_stage(lead.public_id, step, actor=personal, loss_reason=reason)
+
+    def _log_contact(self, rng, lead, target: Stage, personal: User) -> None:
+        """Notes as staff would write them: a contact before the lead leaves `new`."""
+        if target != Stage.NEW or rng.random() < 0.5:
+            # Sometimes by another means than the one the prospect preferred.
+            kind = CONTACT_NOTE_KIND[lead.preferred_contact]
+            if rng.random() < 0.3:
+                kind = rng.choice([NoteKind.WHATSAPP, NoteKind.CALL, NoteKind.EMAIL])
+            add_note(lead.public_id, kind, rng.choice(NOTE_BODIES[kind]), actor=personal)
+        if rng.random() < 0.4:
+            body = rng.choice(NOTE_BODIES[NoteKind.NOTE])
+            add_note(lead.public_id, NoteKind.NOTE, body, actor=personal)
+
+    def _schedule(self, rng, number: int, lead, target: Stage, personal: User) -> None:
+        """A next follow-up date on most open leads; about one in four of them is overdue."""
+        if target in CLOSED_STAGES or rng.random() < 0.3:
+            return
+        offset = timedelta(days=rng.randint(1, 14), hours=rng.randint(9, 17))
+        today = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        when = today - offset if number % 4 == 0 else today + offset
+        set_follow_up(lead.public_id, when, actor=personal)

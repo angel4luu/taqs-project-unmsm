@@ -1,9 +1,13 @@
 """The lead as the portal reads it (contract `Lead`, `Note`, `Transition`, `Consent`)."""
 
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
 from apps.leads.domain import (
+    INVALID_NOTE_KIND,
+    NOTE_BODY_MAX_LENGTH,
+    NOTE_BODY_REQUIRED,
+    NOTE_BODY_TOO_LONG,
     Channel,
     ContactMethod,
     LossReason,
@@ -105,4 +109,38 @@ class StageChangeSerializer(serializers.Serializer):
         allow_null=True,
         error_messages={"invalid_choice": "Motivo de no conversión no válido"},
         help_text="Required when `stage` is `lost`. Empty string or null otherwise.",
+    )
+
+
+# The contract's component name is `NoteRequest`.
+@extend_schema_serializer(component_name="Note")
+class NoteRequestSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(
+        choices=NoteKind.choices,
+        error_messages={"invalid_choice": INVALID_NOTE_KIND, "required": INVALID_NOTE_KIND},
+    )
+    body = serializers.CharField(
+        min_length=1,
+        max_length=NOTE_BODY_MAX_LENGTH,
+        error_messages={
+            "blank": NOTE_BODY_REQUIRED,
+            "required": NOTE_BODY_REQUIRED,
+            "null": NOTE_BODY_REQUIRED,
+            "min_length": NOTE_BODY_REQUIRED,
+            "max_length": NOTE_BODY_TOO_LONG,
+        },
+        help_text="Trimmed. 1–2,000 characters.",
+    )
+
+
+# The contract's component name is `FollowUpRequest`.
+@extend_schema_serializer(component_name="FollowUp")
+class FollowUpRequestSerializer(serializers.Serializer):
+    follow_up_at = serializers.DateTimeField(
+        allow_null=True,
+        error_messages={
+            "invalid": "Fecha y hora no válidas",
+            "required": "Indica la fecha del próximo seguimiento o null para quitarla",
+        },
+        help_text="ISO 8601. Null clears the date.",
     )

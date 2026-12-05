@@ -11,6 +11,10 @@ LOSS_REASON_REQUIRED = "Indica el motivo de no conversión"
 INVALID_LOSS_REASON = "Motivo de no conversión no válido"
 INVALID_STAGE = "Etapa no válida"
 CONSENT_REQUIRED = "Debes aceptar el tratamiento de tus datos personales."
+INVALID_NOTE_KIND = "Tipo de interacción no válido"
+NOTE_BODY_REQUIRED = "Escribe el detalle de la interacción"
+NOTE_BODY_MAX_LENGTH = 2000
+NOTE_BODY_TOO_LONG = f"El texto no puede superar {NOTE_BODY_MAX_LENGTH} caracteres"
 
 # Without the look-alikes 0/O, 1/I and L, so the code can be read over the phone (R5).
 PUBLIC_ID_PREFIX = "PG-"
@@ -81,6 +85,9 @@ class CreatedVia(models.TextChoices):
 
 
 CLOSED_STAGES = frozenset({Stage.ADMITTED, Stage.LOST})
+
+# Notes that record a real exchange with the prospect; internal notes are not contacts (R10).
+CONTACT_NOTE_KINDS = frozenset({NoteKind.WHATSAPP, NoteKind.CALL, NoteKind.EMAIL})
 
 # Allowed moves. `lost → follow_up` reopens a lead; `admitted` is final.
 TRANSITIONS: dict[Stage, frozenset[Stage]] = {

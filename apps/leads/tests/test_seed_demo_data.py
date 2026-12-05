@@ -2,11 +2,12 @@
 
 import pytest
 from django.core.management import CommandError, call_command
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.accounts.services import role_for
-from apps.leads.domain import CreatedVia, Stage
-from apps.leads.models import Lead, Prospect, StageTransition
+from apps.leads.domain import CLOSED_STAGES, CreatedVia, NoteKind, Stage
+from apps.leads.models import FollowUpNote, Lead, Prospect, StageTransition
 
 pytestmark = pytest.mark.django_db
 
@@ -89,12 +90,42 @@ def test_channels_and_sources(demo):
     }
 
 
+def test_notes_of_every_kind_by_the_demo_staff(demo):
+    call_command("seed_demo_data")
+
+    staff_notes = FollowUpNote.objects.filter(is_system=False)
+    assert set(staff_notes.values_list("kind", flat=True)) == set(NoteKind)
+    personal = User.objects.get(email="personal@posgrado.demo")
+    assert set(staff_notes.values_list("author", flat=True)) == {personal.pk}
+
+
+def test_every_lead_out_of_new_was_contacted(demo):
+    call_command("seed_demo_data")
+
+    for lead in Lead.objects.exclude(stage=Stage.NEW):
+        assert lead.first_contacted_at is not None
+    # Some new leads were already written to, others not yet: both show in the portal.
+    new = Lead.objects.filter(stage=Stage.NEW)
+    assert new.filter(first_contacted_at__isnull=True).exists()
+    assert new.filter(first_contacted_at__isnull=False).exists()
+
+
+def test_follow_up_dates_only_on_open_leads_and_some_are_overdue(demo):
+    call_command("seed_demo_data")
+
+    scheduled = Lead.objects.filter(follow_up_at__isnull=False)
+    assert not scheduled.filter(stage__in=CLOSED_STAGES).exists()
+    now = timezone.now()
+    assert scheduled.filter(follow_up_at__lt=now).exists()
+    assert scheduled.filter(follow_up_at__gt=now).exists()
+
+
 def test_running_twice_does_not_duplicate_anything(demo):
     call_command("seed_demo_data")
     counts = (User.objects.count(), Prospect.objects.count(), Lead.objects.count(),
-              StageTransition.objects.count())  # fmt: skip
+              StageTransition.objects.count(), FollowUpNote.objects.count())  # fmt: skip
 
     call_command("seed_demo_data")
 
     assert (User.objects.count(), Prospect.objects.count(), Lead.objects.count(),
-            StageTransition.objects.count()) == counts  # fmt: skip
+            StageTransition.objects.count(), FollowUpNote.objects.count()) == counts  # fmt: skip
