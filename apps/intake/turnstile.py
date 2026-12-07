@@ -43,7 +43,17 @@ class FakeVerifier:
         return bool(token) and token != "fail"
 
 
+def demo_bypass(token: str, remote_ip: str) -> bool:
+    """Demo staging only (feature 005): accepts every request. Throttling still applies."""
+    return True
+
+
 def get_verifier() -> Callable[[str, str], bool]:
-    """The verifier named by `settings.TURNSTILE_VERIFIER` (a function or a class)."""
+    """The verifier named by `settings.TURNSTILE_VERIFIER` (a function or a class).
+
+    On a demo environment with `TURNSTILE_DEMO_BYPASS`, the bot check is skipped instead.
+    """
+    if settings.TURNSTILE_DEMO_BYPASS and settings.DEMO_ENVIRONMENT:
+        return demo_bypass
     target = import_string(settings.TURNSTILE_VERIFIER)
     return target() if isinstance(target, type) else target

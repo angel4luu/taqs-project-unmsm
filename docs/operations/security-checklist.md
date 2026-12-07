@@ -28,6 +28,7 @@ Record any item that cannot pass with its reason, risk, accepting person, date a
 
 | Item | Reason | Risk | Accepted by | Date | Follow-up |
 |---|---|---|---|---|---|
+| C11 Real bot check | The deployed frontend has no Turnstile widget; staging runs with `TURNSTILE_DEMO_BYPASS=true` (start-up shows `core.I001`) | Bots can submit the public form during the demo days. Data is fictitious, throttling limits each client, email only reaches the allow-list; a reset removes junk leads | Group 9 (team decision) | 2026-12-07 | Set `TURNSTILE_DEMO_BYPASS=false` and a real `TURNSTILE_SECRET_KEY` once the widget ships; never carry the flag to an environment with real data |
 
 ## Results template
 

@@ -20,9 +20,17 @@ Turnstile secret) still exits 0, while `bin/start-web.sh` on Render runs
 | `core.W007` | `ASSISTANT_GEMINI_ENABLED` is true and `ASSISTANT_GEMINI_APPROVED` is false | `The assistant's external provider is enabled without approval.` |
 | `core.W008` | `DEMO_ENVIRONMENT` is true, the email backend is not the console, locmem or dummy backend, and `EMAIL_ALLOWED_RECIPIENTS` is empty | `A demo environment must not send real email without an allow-list.` |
 | `core.W009` | the email backend is Django's console backend | `The console email backend prints email content to the logs; configure a real or dummy backend.` |
+| `core.W011` | `TURNSTILE_DEMO_BYPASS` is true and `DEMO_ENVIRONMENT` is false | `TURNSTILE_DEMO_BYPASS is only allowed in a demo environment.` |
 | `core.W010` | `EMAIL_BACKEND` is the Gmail API backend and any of `GMAIL_API_CLIENT_ID`, `GMAIL_API_CLIENT_SECRET`, `GMAIL_API_REFRESH_TOKEN` is empty | `The Gmail API email backend needs its client ID, client secret and refresh token.` |
 
 Messages name settings only, never values (no secrets in logs).
+
+**Demo bypass** (added 2026-12-07): the deployed frontend sends no Turnstile token. With
+`TURNSTILE_DEMO_BYPASS=true` **and** `DEMO_ENVIRONMENT=true`, `apps.intake.turnstile.get_verifier()`
+returns `demo_bypass` (accepts every anonymous registration; throttling unchanged), and W001–W003
+are replaced by the non-fatal notice `core.I001` (`TURNSTILE_DEMO_BYPASS is on: public
+registration skips the bot check (demo environment only).`), so the start-up log shows it. Outside
+a demo environment the flag is ignored at runtime and `core.W011` refuses to start.
 
 ## Settings
 

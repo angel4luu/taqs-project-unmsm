@@ -35,6 +35,7 @@ when the Blueprint is first created. Later changes are made in the service's Env
 | `NUM_PROXIES` | `1` | verified in quickstart S5 (R9) |
 | `DEMO_ENVIRONMENT` | `true` | admin banner (R7) |
 | `DEMO_DATA_ALLOWED` | `true` | permits the seed commands |
+| `TURNSTILE_DEMO_BYPASS` | `true` | demo exception while the frontend has no Turnstile widget (ADR-0014); set to `false` once the widget ships |
 | `ASSISTANT_GEMINI_ENABLED` | `false` | R13 |
 | `PORT` | `10000` | gunicorn bind port, Render's default |
 

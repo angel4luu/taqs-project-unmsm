@@ -22,13 +22,18 @@ GOOD = {
     "GMAIL_API_CLIENT_ID": "client-id-value",
     "GMAIL_API_CLIENT_SECRET": "client-secret-value",
     "GMAIL_API_REFRESH_TOKEN": "refresh-token-value",
+    "TURNSTILE_DEMO_BYPASS": False,
 }
 
 
-def core_warnings(deploy=True, **changes):
+def core_messages(deploy=True, **changes):
     with override_settings(**{**GOOD, **changes}):
         messages = run_checks(include_deployment_checks=deploy)
     return [m for m in messages if m.id and m.id.startswith("core.")]
+
+
+def core_warnings(deploy=True, **changes):
+    return [m for m in core_messages(deploy, **changes) if m.level >= 30]
 
 
 def ids(messages):
@@ -83,6 +88,7 @@ def test_good_settings_are_silent():
                 "GMAIL_API_REFRESH_TOKEN": "",
             },
         ),
+        ("core.W011", {"TURNSTILE_DEMO_BYPASS": True, "DEMO_ENVIRONMENT": False}),
     ],
 )
 def test_bad_setting_warns(check_id, changes):
@@ -124,3 +130,16 @@ def test_secret_values_never_appear_in_messages():
 
 def test_checks_only_run_with_deploy_flag():
     assert core_warnings(deploy=False, TURNSTILE_SECRET_KEY="", ALLOWED_HOSTS=["*"]) == []
+
+
+def test_demo_bypass_replaces_turnstile_warnings_with_a_notice():
+    messages = core_messages(TURNSTILE_DEMO_BYPASS=True, TURNSTILE_SECRET_KEY="")
+    assert [(m.id, m.level) for m in messages] == [("core.I001", 20)]  # INFO: not fatal
+    assert "bypass" in messages[0].msg.lower()
+
+
+def test_demo_bypass_outside_demo_keeps_turnstile_warnings():
+    found = core_warnings(
+        TURNSTILE_DEMO_BYPASS=True, DEMO_ENVIRONMENT=False, TURNSTILE_SECRET_KEY=""
+    )
+    assert ids(found) == {"core.W001", "core.W011"}

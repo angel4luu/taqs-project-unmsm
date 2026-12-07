@@ -194,6 +194,9 @@ CONSENT_TEXT_VERSION = env("CONSENT_TEXT_VERSION", default="v1-2026-11")
 PLACEHOLDER_EMAIL_DOMAIN = env("PLACEHOLDER_EMAIL_DOMAIN", default="sin-correo.local")
 TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
 TURNSTILE_VERIFIER = env("TURNSTILE_VERIFIER", default="apps.intake.turnstile.verify")
+# Demo staging only (feature 005): accept public registrations without a bot-check token while
+# the frontend has no Turnstile widget. Ignored unless DEMO_ENVIRONMENT is true; core.W011.
+TURNSTILE_DEMO_BYPASS = env.bool("TURNSTILE_DEMO_BYPASS", default=False)
 DEMO_DATA_ALLOWED = env.bool("DEMO_DATA_ALLOWED", default=False)
 # Shows the "Entorno de demostración" banner in the admin (feature 005).
 DEMO_ENVIRONMENT = env.bool("DEMO_ENVIRONMENT", default=False)

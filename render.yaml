@@ -59,6 +59,9 @@ envVarGroups:
         value: "true"
       - key: DEMO_DATA_ALLOWED
         value: "true"
+      # The deployed frontend has no Turnstile widget yet: accepted demo exception (ADR-0014).
+      - key: TURNSTILE_DEMO_BYPASS
+        value: "true"
       - key: ASSISTANT_GEMINI_ENABLED
         value: "false"
       - key: PORT
