@@ -144,6 +144,27 @@ invitation. Before approval, the same questions said no approved information was
 This run found and fixed a bug: the doctorate requirements fact mentions "grado de Maestro",
 which had matched maestría questions.
 
+**US3 validation (T049, 2026-12-06):** On PostgreSQL, the full suite passed (766 tests;
+`apps/ia` coverage 99%), with ruff, the migration check and the schema check clean.
+- Redaction: the fake provider received `[correo]`, `[teléfono]` and `[DNI]` in place of every
+  email, Peruvian mobile or landline number and 8-digit DNI, in visitor and assistant turns.
+- Input limits: each invalid case returns a Spanish `400 validation_error` without calling the
+  provider (empty, `system`/`tool` role, last message from the assistant, more than 20
+  messages, over 500/1,500 characters, over 48 KiB, malformed JSON). Expired, malformed or valid
+  staff tokens are ignored.
+- Throttling: over HTTP, ten requests from one client returned `200` and the eleventh
+  `429 throttled` with `Retry-After: 55` and “Demasiados intentos. Vuelve a intentarlo en 55
+  segundos.” (001's shared throttle message; the contract's example text differs only in
+  wording). The cache held two HMAC keys and no raw IP.
+- Cache failure: a cache failure returns `503 service_unavailable` with no provider call.
+- Privacy: no log record, table or cache row contained the visitor text, the answer, the IP or
+  the API key. The chat path ran no query on lead, intake, user or group tables.
+- Prompt attacks: all 10 attack prompts stayed on admissions in FAQ mode. Seven unsafe model
+  outputs were replaced by the FAQ: instruction disclosure, prompt headers, a joke, off-topic,
+  other people's emails, an application-status claim and English. Any eight consecutive words
+  of the rules are rejected.
+- Logging: the `apps/ia` log calls emit fixed messages with an error category only.
+
 ## 3. Automated gates
 
 ```bash

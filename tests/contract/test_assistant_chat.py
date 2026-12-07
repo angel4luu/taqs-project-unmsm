@@ -37,3 +37,27 @@ def test_validation_error_matches_the_schema(client):
 
     assert response.status_code == 400
     assert_matches_schema(response)
+
+
+def test_throttled_response_matches_the_schema(client, settings):
+    rates = dict(settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"], assistant_minute="1/min")
+    settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK, "DEFAULT_THROTTLE_RATES": rates}
+    client.post(CHAT, QUESTION, content_type="application/json")
+
+    response = client.post(CHAT, QUESTION, content_type="application/json")
+
+    assert response.status_code == 429
+    assert_matches_schema(response)
+
+
+def test_unavailable_response_matches_the_schema(client):
+    from unittest import mock
+
+    from django.core.cache import cache
+    from django.db import DatabaseError
+
+    with mock.patch.object(cache, "add", side_effect=DatabaseError("down")):
+        response = client.post(CHAT, QUESTION, content_type="application/json")
+
+    assert response.status_code == 503
+    assert_matches_schema(response)

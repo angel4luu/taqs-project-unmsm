@@ -126,6 +126,9 @@ REST_FRAMEWORK = {
         # Staff sign-in: per client IP and per account (FR-012).
         "login": env("THROTTLE_LOGIN", default="5/min"),
         "login_account": env("THROTTLE_LOGIN_ACCOUNT", default="10/hour"),
+        # Public admission assistant, per visitor (feature 006, FR-012).
+        "assistant_minute": env("THROTTLE_ASSISTANT_MINUTE", default="10/min"),
+        "assistant_hour": env("THROTTLE_ASSISTANT_HOUR", default="60/hour"),
     },
 }
 

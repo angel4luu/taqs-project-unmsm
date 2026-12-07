@@ -63,6 +63,18 @@ This preview is not a public deployment or a replacement for the production back
 |---|---|
 | Privacy notice line in the widget (text in A7) | **Required** (the only frontend change in 006) |
 
+### Handoff record: privacy notice (T048)
+
+| Item | Value |
+|---|---|
+| Where | `src/components/Asistente.tsx`, the public landing-page widget |
+| Exact text | “Respuestas automáticas generadas con un servicio de IA externo. No compartas datos personales (DNI, teléfono, correo).” |
+| When shown | Always visible in the widget before the visitor types (not only after the first answer) |
+| Backend behaviour it describes | Emails, Peruvian phone numbers and 8-digit DNI-like numbers are replaced by `[correo]`, `[teléfono]` and `[DNI]` before any provider call; no message or answer is logged or stored |
+| Other widget changes | None. Request `{messages}` and response `{respuesta, fuente}` are unchanged; the widget must not send a Turnstile token or an `Authorization` header to this route (both are ignored if sent) |
+| Error handling | `400`, `429` and `503` use the 001 error envelope with a Spanish `message`; the widget's existing fixed fallback text is acceptable for all three |
+| Status | Backend ready on branch `006-admission-assistant`. **Pending**: send to the frontend team and verify the notice in the widget during integration (T055) |
+
 ## 6. Pending
 
 - [x] Spec Q1: privacy notice shown in the widget (A7).

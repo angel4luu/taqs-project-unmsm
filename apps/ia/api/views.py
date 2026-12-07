@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from apps.core.api.serializers import error_responses
 from apps.ia.api.serializers import ChatResponseSerializer, ChatSerializer, first_message
 from apps.ia.services import answer_chat
+from apps.ia.throttles import AssistantThrottle
 
 EXAMPLES = [
     OpenApiExample(
@@ -45,6 +46,8 @@ class ChatView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     parser_classes = [JSONParser]
+    # Refuses with 429 over the visitor limits and 503 when the cache is down (fail closed).
+    throttle_classes = [AssistantThrottle]
 
     @extend_schema(
         operation_id="answerAdmissionQuestion",
