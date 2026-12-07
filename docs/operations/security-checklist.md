@@ -6,7 +6,7 @@ Run against the demo-only staging URL (`API=https://…`) before training. Recor
 |---|---|---|---|
 | C1 | Framework deploy checks | Review latest startup log, or run `python manage.py check --deploy --fail-level WARNING` with staging settings | Exit 0; no warnings |
 | C2 | Debug off | Request missing API and HTML paths | API 404 JSON envelope and plain HTML “Not Found”; no traceback or settings |
-| C3 | HTTPS redirect | `curl -sI http://<host>/health/live` | 301 to HTTPS |
+| C3 | HTTPS redirect | `curl -sI http://<host>/gestion/login/` (not `/health/*`, which is exempt so Render's plain-HTTP health check reaches it) | 301 to HTTPS |
 | C4 | Security headers | `curl -sI "$API/health/live"` | HSTS `max-age=31536000; includeSubDomains; preload`, `nosniff`, Referrer-Policy, `X-Frame-Options: DENY`, Cross-Origin-Opener-Policy |
 | C5 | Secure cookies | Sign in to `/gestion/` and inspect browser cookies | Session and CSRF cookies Secure; session cookie HttpOnly |
 | C6 | CORS allowed | Preflight `OPTIONS $API/api/v1/leads/` with the production Vercel origin | `Access-Control-Allow-Origin` echoes it |

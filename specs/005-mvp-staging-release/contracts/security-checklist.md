@@ -7,7 +7,7 @@ who ran it). FR-015, SC-004. `$API` is the staging URL.
 |---|---|---|---|
 | C1 | Framework deploy checks | the start-up log of the latest deploy shows the check passed; or locally with the staging settings: `python manage.py check --deploy --fail-level WARNING` | exit 0, no warnings |
 | C2 | Debug off | `curl -s $API/api/v1/no-such-page/` and `curl -s $API/no-such-page/` | 404 JSON envelope and the plain "Not Found" page; no traceback or settings |
-| C3 | HTTPS redirect | `curl -sI http://<host>/health/live` | 301 to `https://` |
+| C3 | HTTPS redirect | `curl -sI http://<host>/gestion/login/` (`/health/*` is exempt from the redirect for Render's health check) | 301 to `https://` |
 | C4 | Security headers | `curl -sI $API/health/live` | `Strict-Transport-Security` with `max-age=31536000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy` |
 | C5 | Secure cookies | sign in to `/gestion/`, inspect cookies | `sessionid` and `csrftoken` are `Secure`; `sessionid` `HttpOnly` |
 | C6 | CORS allowed | preflight `OPTIONS $API/api/v1/leads/` with `Origin: https://posgrado-fisi-crm.vercel.app` | `Access-Control-Allow-Origin` echoes it |
