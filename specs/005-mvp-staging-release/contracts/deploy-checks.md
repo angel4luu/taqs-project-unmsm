@@ -18,7 +18,9 @@ Turnstile secret) still exits 0, while `bin/start-web.sh` on Render runs
 | `core.W005` | `ALLOWED_HOSTS` is empty or contains `*` | `ALLOWED_HOSTS must list the service's hostnames.` |
 | `core.W006` | `PORTAL_BASE_URL` does not start with `https://` | `PORTAL_BASE_URL must be the frontend's HTTPS address.` |
 | `core.W007` | `ASSISTANT_GEMINI_ENABLED` is true and `ASSISTANT_GEMINI_APPROVED` is false | `The assistant's external provider is enabled without approval.` |
-| `core.W008` | `DEMO_ENVIRONMENT` is true, the email backend is not the console or locmem backend, and `EMAIL_ALLOWED_RECIPIENTS` is empty | `A demo environment must not send real email without an allow-list.` |
+| `core.W008` | `DEMO_ENVIRONMENT` is true, the email backend is not the console, locmem or dummy backend, and `EMAIL_ALLOWED_RECIPIENTS` is empty | `A demo environment must not send real email without an allow-list.` |
+| `core.W009` | the email backend is Django's console backend | `The console email backend prints email content to the logs; configure a real or dummy backend.` |
+| `core.W010` | `EMAIL_BACKEND` is the Gmail API backend and any of `GMAIL_API_CLIENT_ID`, `GMAIL_API_CLIENT_SECRET`, `GMAIL_API_REFRESH_TOKEN` is empty | `The Gmail API email backend needs its client ID, client secret and refresh token.` |
 
 Messages name settings only, never values (no secrets in logs).
 

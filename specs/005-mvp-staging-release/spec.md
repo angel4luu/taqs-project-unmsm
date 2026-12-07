@@ -16,6 +16,12 @@ environment**: a staging environment with **demo data only** (constitution, Envi
 ADR-0011), reachable by the deployed frontend, so the Director and UPG staff can use the full
 flow and be trained on it. Production and real prospect data are out of scope.
 
+Staging must cost nothing, it only lives for a few days, and confirmation emails must arrive at
+once (team decision, 2026-12-07; adding code is acceptable). Render's free plan has no cron jobs
+and blocks the mail ports from web services, so staging sends email through the team Gmail
+account's HTTPS API, and the daily digest is sent by running the scheduler by hand
+(ADR-0014, proposed).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - The team publishes the backend to staging from the main branch (Priority: P1)
@@ -23,7 +29,7 @@ flow and be trained on it. Production and real prospect data are out of scope.
 A team member merges a reviewed pull request into the main branch. After the automated checks
 pass on that commit, the staging backend updates itself: the new version is built, pending
 database changes are applied, and the service only takes traffic once its readiness check
-passes. The whole environment (web service, database, scheduled job, shared settings) is
+passes. The whole environment (web service, database, shared settings) is
 described in one versioned file in the repository, so anyone on the team (or FISI TI later) can
 recreate it. Secrets are entered once in the hosting dashboard and never stored in the
 repository.
@@ -40,7 +46,7 @@ without manual steps, and that a commit whose checks fail is not deployed.
 
 1. **Given** an empty workspace and the repository, **When** a team member creates the
    environment from the environment file and enters the documented secrets, **Then** the web
-   service, database and scheduled job are created in the same region and the readiness check
+   service and database are created in the same region and the readiness check
    reports healthy.
 2. **Given** a running staging environment, **When** a pull request is merged and its checks
    pass on the main branch, **Then** the new version is live within 15 minutes with no manual
@@ -96,7 +102,7 @@ Staging must never be mistaken for a real system or hold real prospects' data. E
 opens the admin sees an "Entorno de demostración" banner. The environment passes a written
 security checklist: deployment checks, HTTPS and security headers, strict cross-origin policy,
 token lifetime, debug off, no secrets in logs, no personal data in logs. Real email leaves
-staging only for addresses on an allow-list.
+staging only for addresses on an allow-list, and email content is never written to the logs.
 
 **Why this priority**: The constitution (IV and Environments) forbids real data on staging and
 requires HTTPS, strict CORS and no secrets in the repo. A mistake here is a legal and
@@ -104,7 +110,8 @@ institutional risk.
 
 **Independent Test**: Open the admin and see the banner on every page. Run the security
 checklist against the live URL and record each result. Register a prospect with an address that
-is not on the allow-list and confirm no email leaves the system.
+is not on the allow-list and confirm no email leaves the system and no email content appears in
+the logs.
 
 **Acceptance Scenarios**:
 
@@ -121,41 +128,45 @@ is not on the allow-list and confirm no email leaves the system.
    and has no refresh, as in feature 001.
 6. **Given** a registration whose email is not on the allow-list, **When** its confirmation is
    due, **Then** it is recorded as handled and no email leaves staging; allow-listed addresses
-   receive it.
+   receive it. The logs never contain email content.
 7. **Given** staging, **When** someone tries to load real prospect data (for example the Excel
    import), **Then** the runbook forbids it and only anonymized samples are allowed.
 
 ---
 
-### User Story 4 - Scheduled jobs run on staging (Priority: P2)
+### User Story 4 - Email notifications work on staging at no cost (Priority: P2)
 
-Every 15 minutes the scheduled job runs the notifications commands of feature 003: it retries
-pending confirmation emails, and once a day after 08:00 Lima time (Monday to Saturday) it sends
-the staff digest, once per recipient per day.
+A visitor who registers on staging with an allow-listed address gets the confirmation email
+within a minute, as in feature 003. During the demo, a team member runs the scheduler by hand
+and the allow-listed staff mailbox receives the daily digest. All of this costs nothing:
+staging sends through the team Gmail account's web API, which the free plan allows.
 
 **Why this priority**: Notifications are part of the demo, but the core flow works without
 them.
 
-**Independent Test**: Watch the scheduled job's runs in the platform logs for one morning:
-runs every 15 minutes, exits successfully, sends the digest to the allow-listed staff mailbox
-exactly once that day, and reports "ya enviado hoy" afterwards.
+**Independent Test**: Register on staging with an allow-listed address and time the
+confirmation's arrival. Run the scheduler by hand against staging and check one digest arrives,
+then a second run sends nothing more.
 
 **Acceptance Scenarios**:
 
-1. **Given** staging is running, **When** 15 minutes pass, **Then** the scheduled job has run
-   once, from the same version of the code as the web service.
-2. **Given** a weekday after 08:00 Lima time, **When** the job runs, **Then** each staff
-   recipient on the allow-list gets the digest once that day, and later runs send nothing more.
-3. **Given** a job run fails (for example the email provider is down), **When** the next run
-   comes, **Then** it retries what is pending, and the failure is visible in the platform logs
-   without personal data.
-
+1. **Given** staging, **When** a visitor registers with an allow-listed address, **Then** the
+   confirmation arrives within one minute and the registration screen did not wait for it.
+2. **Given** a registration whose email is not on the allow-list, **When** it is processed,
+   **Then** nothing is sent.
+3. **Given** a weekday, **When** a team member runs the scheduler by hand with the digest
+   option, **Then** each allow-listed staff recipient gets the digest once, and a second run
+   that day sends nothing more.
+4. **Given** the email service rejects a send (for example an expired credential), **When** the
+   registration happens, **Then** the registration still succeeds, the failure is logged
+   without personal data, and a later manual scheduler run within 24 hours sends it once the
+   credential is renewed.
 ---
 
 ### User Story 5 - The team can operate staging and staff can use the portal (Priority: P2)
 
 A runbook in the repository explains how to create, deploy, configure, seed, reset and
-troubleshoot staging, including the free database's 30-day expiry. A staff portal manual and a
+troubleshoot staging, and how to tear it down after the demo. A staff portal manual and a
 Director guide (written with the frontend team) explain day-to-day use. UPG staff and the
 Director attend a training session on staging, and the session is recorded (date, attendees,
 what was covered, open questions).
@@ -172,9 +183,8 @@ WhatsApp prospect and move it to "Admitido".
 1. **Given** the runbook, **When** a team member who did not set up staging follows it,
    **Then** they can deploy, reseed demo data, train and publish the model, rotate a secret,
    and read logs, without asking anyone.
-2. **Given** the free database is near its expiry, **When** the runbook's expiry procedure is
-   followed (recreate and reseed, or upgrade), **Then** staging is back with demo data within
-   one hour.
+2. **Given** a bad reset or a lost database, **When** the runbook's reset procedure is followed
+   (empty the database and reseed), **Then** staging is back with demo data within one hour.
 3. **Given** the staff manual, **When** a UPG staff member follows it, **Then** they can sign
    in, find unattended prospects, record a contact, move a prospect, mark it as lost with a
    reason, and set a follow-up.
@@ -198,9 +208,9 @@ error rate and response times in the repository.
 
 **Acceptance Scenarios**:
 
-1. **Given** a warm staging service and throttling temporarily relaxed for the test's source,
-   **When** the smoke test sends registrations at the target rate, **Then** the error rate and
-   response times meet SC-005, and the throttle settings are restored afterwards.
+1. **Given** a warm staging service, **When** the smoke test sends registrations at the target
+   rate through a staff account (so no security setting is relaxed), **Then** the error rate and
+   response times meet SC-005.
 2. **Given** the smoke test has run, **When** it finishes, **Then** its synthetic prospects are
    identifiable and removed, or staging is reseeded.
 
@@ -208,20 +218,22 @@ error rate and response times in the repository.
 
 ### Edge Cases
 
-- **Cold start**: the free web service sleeps after 15 minutes without traffic and takes about
-  a minute to wake. The first request after idle may be slow; latency targets apply to a warm
-  service only, and the runbook says how to warm it before a demo.
-- **Database expiry**: the free database expires 30 days after creation (14 days' grace) and has
-  no backups. The runbook gives the date and the procedure; staging holds nothing worth backing
-  up.
+- **Short lifetime**: staging exists only for the demo and training days. The free database's
+  30-day limit is far beyond that and it has no backups; staging holds nothing worth backing
+  up, and reseeding is the recovery. After the demo the environment is deleted (runbook).
 - **Migrations on start**: a failing migration keeps the new version from starting; the old one
   keeps serving.
-- **Scheduled job overlap**: a run that takes longer than 15 minutes must not send a digest or
-  confirmation twice (feature 003's locks and once-per-day records cover this).
+- **Cold start**: the free web service sleeps after 15 minutes without traffic and takes about
+  a minute to wake. Latency targets apply to a warm service; the runbook says how to warm it
+  before the demo.
 - **Missing secret**: if a required secret is not set, the service refuses to start with a clear
   log message rather than starting with an unsafe default.
-- **Email provider not configured**: if no provider is set, nothing is sent and the scheduled
-  job still succeeds.
+- **Email backend left at its default**: the default prints whole emails to the logs, which
+  would leak personal data; the start-up checks refuse it on a deployment.
+- **Expired email credential**: the email credential of a test-mode account expires after
+  7 days; sends then fail without affecting registration, and the runbook says how to renew it.
+- **Missing email credential**: if the email service is selected but a credential is missing,
+  the service refuses to start.
 - **Seeding twice**: the seed commands refuse to run when demo data is already loaded, or are
   no-ops.
 - **Frontend preview origins**: only previews of the frontend team's project are allowed, not
@@ -238,11 +250,11 @@ error rate and response times in the repository.
 **Environment and deployment**
 
 - **FR-001**: The staging environment MUST be fully declared in one versioned file at the
-  repository root: a web service built from the same container image used locally, a
-  PostgreSQL 16 database, one scheduled job, and shared settings, all in the `virginia` region
-  (ADR-0011).
-- **FR-002**: Every secret (application secret key, token signing key, bot-check secret, email
-  credentials, demo user password, language-provider key if any) MUST be declared in that file
+  repository root: a free web service built from the same container image used locally, a free
+  PostgreSQL 16 database, and shared settings, all in the `virginia` region, with no paid
+  resource (ADR-0011, ADR-0014).
+- **FR-002**: Every secret (application secret key, token signing key, bot-check secret, demo
+  user password, email API credentials) MUST be declared in that file
   as entered in the dashboard and MUST NEVER be committed.
 - **FR-003**: The main branch MUST deploy to staging automatically only after the repository's
   automated checks pass on that commit; failing commits MUST NOT deploy.
@@ -273,8 +285,10 @@ error rate and response times in the repository.
   environment is configured as a demo, stating that the data is fictitious. Non-demo
   environments MUST NOT show it by default.
 - **FR-013**: Real email MUST leave staging only for addresses on the allow-list
-  (feature 003 FR-017a), through a configured provider. With no provider configured, nothing is
-  sent.
+  (feature 003 FR-017a), and email content MUST NOT be written to the logs.
+- **FR-013a**: Staging MUST send email at no cost and without the blocked mail ports, through
+  the team Gmail account's web API, so a confirmation arrives within one minute of registration
+  (ADR-0014). Failures MUST be handled as feature 003 handles send failures.
 - **FR-014**: The external language provider of the admission assistant MUST stay disabled on
   staging until feature 006's privacy review (T052) approves it.
 - **FR-015**: Staging MUST pass a written security checklist covering at least: the framework's
@@ -286,24 +300,24 @@ error rate and response times in the repository.
 
 **Scheduled jobs**
 
-- **FR-016**: One scheduled job MUST run feature 003's scheduler command every 15 minutes, from
-  the same code version as the web service, with the same settings.
-- **FR-017**: Scheduled job failures MUST be visible in the platform logs, without personal
-  data.
+- **FR-016**: Staging MUST NOT run a paid scheduled job. The daily digest and any confirmation
+  retries MUST be runnable by hand from a team machine against staging (ADR-0014); the scheduler
+  command stays unchanged.
+- **FR-017**: The runbook MUST say how to run the scheduler by hand against staging, and how to
+  add a scheduled job for a future environment (configuration only).
 
 **Verification**
 
 - **FR-018**: A scripted load smoke test of public registration MUST exist and its results on a
   warm staging service MUST be recorded in the repository.
-- **FR-019**: An end-to-end test of the full flow (public form → portal Kanban → IA y Analítica,
-  plus a confirmation email to an allow-listed address and one digest) MUST be run on staging
-  with the deployed frontend and recorded in the repository.
+- **FR-019**: An end-to-end test of the full flow (public form → portal Kanban → IA y Analítica)
+  MUST be run on staging with the deployed frontend and recorded in the repository.
 
 **Documentation and training**
 
 - **FR-020**: A runbook in `docs/operations/` MUST cover: creating the environment, secrets and
   how to rotate them, deploy and rollback, seeding and reseeding, training and publishing the
-  model, the database expiry procedure, warming before a demo, reading logs, the allow-list,
+  model, reset, tear-down, reading logs, warming before the demo,
   and troubleshooting.
 - **FR-021**: A staff portal manual and a Director guide MUST exist in `docs/manuals/`, in
   Spanish, written with the frontend team.
@@ -312,7 +326,7 @@ error rate and response times in the repository.
 
 ### Key Entities
 
-- **Staging environment**: the web service, database, scheduled job and shared settings,
+- **Staging environment**: the web service, database and shared settings,
   declared in one file; holds demo data only.
 - **Demo data set**: demo users, demo leads, synthetic past cycles and the model trained on
   them; recreatable from commands.
@@ -333,34 +347,38 @@ error rate and response times in the repository.
 - **SC-004**: 100% of security checklist items pass or have a recorded, accepted exception.
 - **SC-005**: On a warm service, the registration smoke test (at least 60 registrations over
   5 minutes) has zero server errors and 95% of registrations answer in under 1 second.
-- **SC-006**: Over one weekday morning, the scheduled job runs every 15 minutes with no failed
-  run, and each allow-listed staff recipient gets exactly one digest.
-- **SC-007**: Zero emails reach addresses outside the allow-list during the staging period.
+- **SC-006**: Staging costs $0 for its whole lifetime.
+- **SC-007**: Zero emails reach addresses outside the allow-list, and zero email contents
+  appear in staging's logs.
+- **SC-009**: Every confirmation to an allow-listed address arrives within one minute of
+  registration.
 - **SC-008**: Every UPG staff member and the Director who attend training can, unaided,
   complete the manual's core tasks (register, move, note, mark lost, read indicators) on
   staging at the end of the session.
 
 ## Assumptions
 
-- **Platform**: Render, as decided in ADR-0011: Docker web service on the free plan (migrations
-  run at container start, since the free plan has no pre-deploy step), free PostgreSQL 16 for
-  the rehearsal, one cron job (about $1 per month), `virginia` region, default `onrender.com`
-  address (OQ-2), team workspace during the course (OQ-3).
-- **Plans**: the web service moves to the smallest paid plan if cold starts hurt the final demo;
-  the database moves to a paid plan if the demo period passes the 30-day expiry. Both are
-  runbook decisions, not code changes.
+- **Lifetime**: staging is up only for the deploy rehearsal, the demo and the training (a few
+  days), then deleted. It can be recreated from the repository at any time.
+- **Platform**: everything hosted on Render's free plans: free Docker web
+  service (migrations at container start, since free has no pre-deploy step), free PostgreSQL
+  16 (its 30-day limit does not matter for a few days), no cron job, `virginia` region, default
+  `onrender.com` address (OQ-2), team workspace (OQ-3). Cost: $0.
+- **Commands on staging**: the free web service has no shell, so seeding, training and creating
+  the superuser run from a team member's machine against the database's external connection
+  string.
 - **Checks on main**: the automated checks must also run on commits to the main branch (today
   they run on pull requests only) so the platform can wait for them.
 - **Frontend**: the frontend team deploys its existing app on Vercel, sets the API address and
   adds the bot check widget (feature 001's only required frontend change). The digest link and
   per-tab session issues found in feature 003's validation are frontend follow-ups and do not
   block this feature.
-- **Email**: the provider is chosen at deploy time (OQ-1); a Gmail app password or a free
-  transactional provider is acceptable for staging because the allow-list limits recipients to
-  team and UPG mailboxes. The sender address is a team or UPG mailbox.
+- **Email**: the team's existing Gmail account through its web API (free; credentials created
+  once in Google's free developer console, test mode, renewed after 7 days if needed). No
+  new email provider. The allow-list limits recipients to team and UPG mailboxes.
 - **Accounts**: staging uses the demo accounts from `seed_demo_data`; personal accounts for UPG
   staff who attend training may be created in the admin with their institutional email, which
-  is then added to the allow-list. Staff email addresses are not prospect data.
+  is then added to the allow-list.
 - **Excel import (004)**: not required for this feature. If 004 is delivered, only an anonymized
   sample may be loaded on staging.
 - **Assistant**: deployed with the external provider disabled (feature 006 fallback answers

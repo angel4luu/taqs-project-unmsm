@@ -1,14 +1,16 @@
 # Quickstart: validate the MVP staging release (005)
 
 Contracts: [render-blueprint.md](contracts/render-blueprint.md),
-[deploy-checks.md](contracts/deploy-checks.md), [smoke-test.md](contracts/smoke-test.md),
+[deploy-checks.md](contracts/deploy-checks.md), [gmail-api-backend.md](contracts/gmail-api-backend.md),
+[smoke-test.md](contracts/smoke-test.md),
 [security-checklist.md](contracts/security-checklist.md). Full procedures:
-`docs/operations/staging-runbook.md`.
+`docs/operations/staging-runbook.md`. Staging is free: one web service and one database, no cron
+job; email goes through the Gmail API over HTTPS (ADR-0014, proposed).
 
 ## L. Local checks before the rehearsal
 
 ```bash
-docker compose exec web uv run pytest apps/core           # deploy checks, banner, hosts
+docker compose exec web uv run pytest apps/core apps/notifications   # checks, banner, hosts, Gmail backend
 render blueprints validate render.yaml                    # Render CLI 2.7+
 # Simulate Render's start-up refusal: no Turnstile secret → the start command must stop.
 docker compose run --rm -e RENDER=true -e DJANGO_SETTINGS_MODULE=config.settings.production \
@@ -17,18 +19,23 @@ docker compose run --rm -e RENDER=true -e DJANGO_SETTINGS_MODULE=config.settings
 ```
 
 Expected: tests pass; the blueprint validates; the start command prints `core.W001` (and other
-warnings for unset values) and exits non-zero before migrating. Open http://localhost:8000/gestion/
-with `DEMO_ENVIRONMENT=true` and see the "Entorno de demostración" banner.
+warnings for unset values, including `core.W009` for the console email default) and exits
+non-zero before migrating. Open http://localhost:8000/gestion/ with `DEMO_ENVIRONMENT=true` and
+see the "Entorno de demostración" banner.
 
 ## S1. Deploy rehearsal (US1)
 
+0. Google Cloud (free), as the team Gmail account: create the OAuth client and refresh token
+   ([gmail-api-backend.md](contracts/gmail-api-backend.md) §One-off setup).
 1. Render dashboard → New → Blueprint → this repo, branch `main`. Enter every `sync: false`
-   value (runbook, "Secrets").
+   value (runbook, "Secrets"). Expected: one free web service and one free database, nothing
+   billable.
 2. Wait for the web service to turn "Live". `curl -s $API/health/ready` → 200.
-3. Cron job `crm-scheduler` → Shell: `python manage.py createsuperuser`, `seed_demo_data`,
-   `seed_demo_history`, `train_model`. Record the database's creation date in the runbook.
-4. Merge a trivial PR (for example a runbook typo). Expected: CI runs on the `main` commit; both
-   services deploy after it passes; live within 15 minutes (SC-001).
+3. On a team machine, with the staging values in an uncommitted env file in the scratch area
+   and the database's **external** connection string as `DATABASE_URL` (runbook, "Commands"):
+   `python manage.py createsuperuser`, `seed_demo_data`, `seed_demo_history`, `train_model`.
+4. Merge a trivial PR (for example a runbook typo). Expected: CI runs on the `main` commit; the
+   web service deploys after it passes; live within 15 minutes (SC-001).
 5. Push a branch whose CI fails and open a PR: nothing deploys (only `main` deploys, and only
    after checks pass).
 
@@ -37,8 +44,9 @@ with `DEMO_ENVIRONMENT=true` and see the "Entorno de demostración" banner.
 Prerequisites from the frontend team: Vercel production deploy with `NEXT_PUBLIC_API_URL=$API`,
 the Turnstile widget with the production hostname, and the secret key given to us.
 
-1. Warm the service (`/health/ready`), open https://posgrado-fisi-crm.vercel.app, register a
-   prospect with an allow-listed email. Expected: success screen; confirmation email arrives.
+1. Warm the service (`/health/ready`, about a minute after idle), open
+   https://posgrado-fisi-crm.vercel.app and register a prospect with an allow-listed email.
+   Expected: success screen at once; the confirmation arrives within one minute (SC-009).
 2. Sign in to `/portal/` as `personal@posgrado.demo`: the prospect is on the Kanban board under
    "Nuevo". Move it to "Contactado", add a note, set a follow-up; reload: all persisted.
 3. Sign in as `director@posgrado.demo`, open "IA y Analítica": indicators, history by cycle and
@@ -53,14 +61,14 @@ Record results in the validation log below.
 Run C1–C17 from [security-checklist.md](contracts/security-checklist.md) and fill a results table
 in `docs/operations/security-checklist.md`. Expected: all pass or have an accepted exception.
 
-## S4. Scheduler (US4)
+## S4. Email on staging (US4)
 
-Render → `crm-scheduler` → Events/Logs for a weekday morning. Expected: a run every 15 minutes,
-each exiting 0; after 08:00 Lima (13:00 UTC) one run reports `1 enviado` per allow-listed staff
-recipient, later runs `ya enviado hoy`. Check the inbox: one digest.
-
-Email port check (R5): the confirmation in S2.1 arrived within seconds → port 2525 works from
-the free web service. If it arrived only after the next scheduler run, apply R5's fallback.
+1. Register with a non-allow-listed address: logs show `email captured` with the lead reference
+   only; nothing delivered.
+2. From the team machine (runbook, "Commands"): `python manage.py run_scheduled_jobs --digest-now`.
+   Expected: `1 enviado` per allow-listed staff recipient, and the digest in the inbox within a
+   minute. Run it again: `ya enviado hoy`, nothing sent.
+3. Search the Render logs for the test prospects' addresses and names: not found.
 
 ## S5. Client IP behind the proxy (R9)
 
@@ -73,8 +81,9 @@ done
 ```
 
 Expected: the 6th request returns 429 even though the spoofed header changes every time. Then,
-from a second network (phone hotspot), the same request with another username (`otro@posgrado.demo`, so the per-account throttle does not interfere) returns 401, not 429 (separate bucket).
-If the second network gets 429, set `NUM_PROXIES=2` and repeat.
+from a second network (phone hotspot), the same request with another username
+(`otro@posgrado.demo`, so the per-account throttle does not interfere) returns 401, not 429
+(separate bucket). If the second network gets 429, set `NUM_PROXIES=2` and repeat.
 
 ## S6. Load smoke test (US6)
 
@@ -93,6 +102,12 @@ SC-005). Then reset demo data (runbook) and confirm the Kanban shows only demo l
 - Training session on staging with UPG staff and the Director; fill
   `docs/manuals/registro-capacitacion.md`. Each attendee completes the manual's core tasks
   unaided (SC-008).
+
+## S8. Tear-down (after training)
+
+Follow the runbook's tear-down: delete the web service, database and environment group, and the
+local env file with the staging values. Expected: the Render dashboard is empty for this
+project; the frontend team is told the API is gone. Render billing shows $0 (SC-006).
 
 ## Validation log
 

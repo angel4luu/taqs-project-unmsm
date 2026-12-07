@@ -7,10 +7,11 @@ schema of features 001, 002, 003 and 006 as merged on `main`.
 
 | Entity | Where | Defined in |
 |---|---|---|
-| Staging environment (web service, cron job, database, environment group) | `render.yaml` | [contracts/render-blueprint.md](contracts/render-blueprint.md) |
+| Staging environment (web service, database, environment group; no cron job) | `render.yaml` | [contracts/render-blueprint.md](contracts/render-blueprint.md) |
 | Environment variables | `crm-stg-shared` group; secrets in the Render dashboard | same |
 | `DEMO_ENVIRONMENT` setting | `config/settings/base.py` (env bool, default `False`) | [contracts/deploy-checks.md](contracts/deploy-checks.md) |
-| Deployment checks `core.W001`–`core.W008` | `apps/core/checks.py` | same |
+| Deployment checks `core.W001`–`core.W010` | `apps/core/checks.py` | same |
+| Gmail API email backend and its three credentials | `apps/notifications/backends.py`; secrets in the Render dashboard | [contracts/gmail-api-backend.md](contracts/gmail-api-backend.md) |
 
 ## Demo data set (existing commands, run on staging)
 
