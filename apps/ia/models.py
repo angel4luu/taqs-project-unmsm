@@ -1,4 +1,4 @@
-"""Admission facts and monthly assistant usage (data-model.md). No transcript table."""
+"""Admission facts, monthly assistant usage (006) and model versions (002). No transcript table."""
 
 from django.conf import settings
 from django.core.validators import MaxLengthValidator
@@ -136,3 +136,30 @@ class AssistantUsage(models.Model):
 
     def __str__(self):
         return f"{self.provider} {self.month:%Y-%m}"
+
+
+class ModelVersion(models.Model):
+    """One trained, published prediction model (feature 002, R2).
+
+    `card` is the whole `GET /ia/model/` document. Rows are inserted once by
+    `ia.services.publish_model`; afterwards only `is_active` changes. At most one row is active.
+    """
+
+    version = models.CharField("versión", max_length=13, unique=True)
+    trained_at = models.DateTimeField("entrenado el")
+    card = models.JSONField("ficha del modelo")
+    is_active = models.BooleanField("activo", default=False)
+    created_at = models.DateTimeField("creado el", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "versión del modelo"
+        verbose_name_plural = "versiones del modelo"
+        ordering = ["-trained_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_active"], condition=Q(is_active=True), name="one_active_model"
+            ),
+        ]
+
+    def __str__(self):
+        return self.version

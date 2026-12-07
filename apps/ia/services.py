@@ -18,7 +18,8 @@ from django.db.models import F
 from django.utils import timezone
 
 from apps.ia.faq import INVITATION, faq_answer, normalize
-from apps.ia.models import AdmissionFact, AssistantUsage
+from apps.ia.model_card import validate_card
+from apps.ia.models import AdmissionFact, AssistantUsage, ModelVersion
 from apps.ia.providers import (
     AnswerProvider,
     ProviderError,
@@ -378,3 +379,26 @@ def seed_admission_facts(facts: list[dict]) -> int:
         fact.save()
         created += 1
     return created
+
+
+# --- Feature 002: prediction model versions (research R2) ---
+
+
+def publish_model(card: dict) -> ModelVersion:
+    """Validates the card and makes it the only active model, atomically.
+
+    A request reads either the previous active row or the new one, never a mix (FR-011). The
+    previous row is kept; only its `is_active` flag changes.
+    """
+    validate_card(card)
+    trained_at = datetime.datetime.fromisoformat(card["entrenado"])
+    with transaction.atomic():
+        previous = ModelVersion.objects.select_for_update().filter(is_active=True).first()
+        if previous:
+            previous.is_active = False
+            previous.save(update_fields=["is_active"])
+        model = ModelVersion.objects.create(
+            version=card["version"], trained_at=trained_at, card=card, is_active=True
+        )
+    logger.info("model_published", extra={"version": model.version})
+    return model

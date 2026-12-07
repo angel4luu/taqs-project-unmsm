@@ -76,12 +76,16 @@ class ConsentSource(models.TextChoices):
     WEB_FORM = "web_form", "Formulario web"
     STAFF = "staff", "Personal UPG"
     IMPORT = "import", "Importación"
+    # Demo data only (feature 002, R7): synthetic past cycles, never a real prospect.
+    SYNTHETIC = "synthetic", "Datos sintéticos (demo)"
 
 
 class CreatedVia(models.TextChoices):
     WEB_FORM = "web_form", "Formulario web"
     STAFF = "staff", "Personal UPG"
     IMPORT = "import", "Importación"
+    # Demo data only (feature 002, R7): synthetic past cycles, never a real prospect.
+    SYNTHETIC = "synthetic", "Datos sintéticos (demo)"
 
 
 CLOSED_STAGES = frozenset({Stage.ADMITTED, Stage.LOST})

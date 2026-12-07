@@ -45,6 +45,21 @@ Both follow every rule below.
 - Enums are sent as **lowercase snake_case codes** (`"follow_up"`, `"instagram"`). Endpoints that
   feed UI choices return `{ "code": "...", "label": "..." }`, with the label in Spanish.
 
+**Documented exceptions: Spanish field names** ([ADR-0013](../adr/0013-spanish-field-names-for-frontend-owned-shapes.md)).
+These endpoints use the frontend's own Spanish field names and values verbatim, because the
+frontend reads their shapes directly, with no mapping layer. Error envelopes and error codes stay
+in English on every endpoint.
+
+| Endpoint | Feature | Spanish fields and values |
+|---|---|---|
+| `POST /api/v1/ia/chat/` | 006 | `respuesta`, `fuente` (`llm`, `faq`) |
+| `GET /api/v1/ia/predictions/` | 002 | `pronostico`, `leads`, `probabilidad`, `nivel` (`alta`, `media`, `baja`, `postuló`, `cerrado`), `factores`… |
+| `GET /api/v1/ia/model/` | 002 | the model card (`version`, `entrenado`, `datos`, `metricas`, `parametros`…) |
+| `GET /api/v1/reports/overview/` | 002 | `historico`, `proyeccion` and their fields |
+
+A new endpoint may join this list only if the frontend already reads its shape without
+mapping, and only in the same pull request that adds it.
+
 ## 3. Methods and status codes
 
 | Situation | Code |
@@ -161,10 +176,10 @@ each feature's `contracts/openapi.yaml`.
 | POST | `/api/v1/leads/{id}/stage/` | staff | Change stage → lead | 001 |
 | POST | `/api/v1/leads/{id}/notes/` | staff | Add a note → lead | 001 |
 | PATCH | `/api/v1/leads/{id}/` | staff | Set `follow_up_at` → lead | 001 |
-| GET | `/api/v1/ia/predictions/` | staff | Application probability per open lead, plus a cycle forecast | 002 |
+| GET | `/api/v1/ia/predictions/` | staff | Application probability for every current-cycle lead, plus a cycle forecast | 002 |
 | GET | `/api/v1/ia/model/` | staff | Model card: metrics, ROC, comparison, coefficients | 002 |
 | GET | `/api/v1/reports/overview/` | staff | Per-cycle history and current-cycle projection | 002 |
-| POST | `/api/v1/ia/chat/` | public, throttled | Admission assistant (language model with FAQ fallback, ADR pending) | 006 |
+| POST | `/api/v1/ia/chat/` | public, throttled | Admission assistant (language model with FAQ fallback, ADR-0012) | 006 |
 
 Public catalog endpoints (`/programs/`, `/admission-cycles/current/`, `/channels/`) are deferred
 until the frontend consumes them.

@@ -10,7 +10,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken
 
-from apps.core.exceptions import CaptchaFailed, InvalidTransition, ServiceUnavailable
+from apps.core.exceptions import (
+    CaptchaFailed,
+    InvalidTransition,
+    ModelUnavailable,
+    ServiceUnavailable,
+)
 from config.urls import handler404, handler500  # noqa: F401
 
 PERSONAL_DATA = "ana.perez@example.test"
@@ -29,6 +34,7 @@ ERRORS = {
     "invalid-transition": lambda: InvalidTransition("No se puede mover de «Nuevo» a «Inscrito»."),
     "captcha": CaptchaFailed,
     "unavailable": lambda: ServiceUnavailable("El asistente no está disponible por ahora."),
+    "model-unavailable": lambda: ModelUnavailable(),
     "unhandled": lambda: RuntimeError(f"duplicate key: {PERSONAL_DATA}"),
 }
 

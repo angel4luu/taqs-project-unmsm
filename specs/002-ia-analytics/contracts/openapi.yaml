@@ -1,0 +1,357 @@
+openapi: 3.0.3
+info:
+  title: Posgrado FISI IA and Analytics API
+  version: 1.0.0-feature-002
+  description: |
+    Additive contract for feature 002. The response shapes mirror the frontend's existing client
+    (`repositorio.ts`, `tipos.ts`, `modelo.json`) and therefore use **Spanish field names and
+    values**, a documented exception to api-guidelines.md (G1). Staff only (both roles).
+    Must be included in the generated project OpenAPI schema alongside features 001 and 006.
+servers:
+  - url: http://localhost:8000
+tags:
+  - name: ia
+  - name: reports
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/ia/predictions/:
+    get:
+      tags: [ia]
+      operationId: getPredictions
+      summary: Application probability for every lead of the current cycle, plus the forecast
+      description: |
+        Computed on request from current lead data with the active model. Leads are keyed by
+        `public_id`. Applied leads (current stage enrolled or later) get `postuló`, lost leads
+        `cerrado`; neither has factors or `provisional`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Predictions and forecast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Predictions'
+              example:
+                pronostico:
+                  interesados: 120
+                  postulantes_actuales: 18
+                  abiertos: 90
+                  postulantes_esperados_de_abiertos: 21.4
+                  postulantes_proyectados: 39
+                  conversion_proyectada: 32.8
+                  abiertos_por_nivel: { alta: 12, media: 40, baja: 38 }
+                leads:
+                  PG-7K3M9Q:
+                    probabilidad: 0.412
+                    nivel: alta
+                    provisional: false
+                    factores:
+                      - { factor: "2 conversación(es) en sus primeros 14 días", efecto: sube, peso: 0.61 }
+                      - { factor: "Primera respuesta en 31 h", efecto: baja, peso: -0.12 }
+                  PG-4H2N8R:
+                    probabilidad: 1
+                    nivel: postuló
+                    factores: []
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ModelUnavailable'
+  /api/v1/ia/model/:
+    get:
+      tags: [ia]
+      operationId: getModelCard
+      summary: The active model version's card
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Model card, exactly as stored by the training run
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelCard'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ModelUnavailable'
+  /api/v1/reports/overview/:
+    get:
+      tags: [reports]
+      operationId: getReportsOverview
+      summary: Per-cycle history and the current cycle's projection
+      description: Works without a trained model.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: History and projection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+              example:
+                historico:
+                  - { proceso: 2025-II, vigente: false, interesados: 1000, postulantes: 241, admitidos: 149, conversion: 24.1, mediana_horas_primera_respuesta: 31.6, sintetico: true }
+                  - { proceso: 2027-I, vigente: true, interesados: 120, postulantes: 18, admitidos: 0, conversion: 15.0, mediana_horas_primera_respuesta: null, sintetico: false }
+                proyeccion:
+                  proceso: 2027-I
+                  avance_calendario: 30.1
+                  interesados_hoy: 120
+                  fraccion_historica_a_esta_fecha: 0.284
+                  interesados_esperados_al_cierre: 423
+                  cierre_inscripciones: '2027-02-26'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthenticated:
+      description: Missing, invalid or expired token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error: { code: not_authenticated, message: Tu sesión expiró. Vuelve a ingresar., request_id: 3f9a1c2b }
+    Forbidden:
+      description: Signed in but not in a staff group
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error: { code: permission_denied, message: No tienes permiso para realizar esta acción., request_id: 3f9a1c2b }
+    ModelUnavailable:
+      description: No model version has been published yet
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error: { code: model_unavailable, message: El modelo de predicción aún no está disponible., request_id: 3f9a1c2b }
+
+  schemas:
+    Predictions:
+      type: object
+      additionalProperties: false
+      required: [pronostico, leads]
+      properties:
+        pronostico:
+          $ref: '#/components/schemas/Forecast'
+        leads:
+          type: object
+          description: Keyed by lead public_id (PG-XXXXXX).
+          additionalProperties:
+            $ref: '#/components/schemas/Prediction'
+    Forecast:
+      type: object
+      additionalProperties: false
+      required: [interesados, postulantes_actuales, abiertos, postulantes_esperados_de_abiertos,
+                 postulantes_proyectados, conversion_proyectada, abiertos_por_nivel]
+      properties:
+        interesados: { type: integer, minimum: 0 }
+        postulantes_actuales: { type: integer, minimum: 0 }
+        abiertos: { type: integer, minimum: 0 }
+        postulantes_esperados_de_abiertos: { type: number, description: "1 decimal" }
+        postulantes_proyectados: { type: integer, minimum: 0 }
+        conversion_proyectada: { type: number, description: "Percentage, 1 decimal" }
+        abiertos_por_nivel:
+          type: object
+          additionalProperties: false
+          required: [alta, media, baja]
+          properties:
+            alta: { type: integer, minimum: 0 }
+            media: { type: integer, minimum: 0 }
+            baja: { type: integer, minimum: 0 }
+    Prediction:
+      type: object
+      additionalProperties: false
+      required: [probabilidad, nivel, factores]
+      properties:
+        probabilidad: { type: number, minimum: 0, maximum: 1, description: "3 decimals" }
+        nivel:
+          type: string
+          enum: [alta, media, baja, postuló, cerrado]
+        provisional:
+          type: boolean
+          description: Present for open leads only; true when the lead is younger than 14 days.
+        factores:
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/Factor'
+    Factor:
+      type: object
+      additionalProperties: false
+      required: [factor, efecto, peso]
+      properties:
+        factor: { type: string }
+        efecto:
+          type: string
+          enum: [sube, baja]
+        peso: { type: number, description: "Contribution, 2 decimals" }
+
+    ModelCard:
+      type: object
+      additionalProperties: false
+      required: [version, entrenado, algoritmo, objetivo, ventana_dias, datos, umbral, metricas,
+                 comparacion, curva_roc, importancia, parametros]
+      properties:
+        version: { type: string, example: 20261206-1530 }
+        entrenado: { type: string, format: date-time }
+        algoritmo: { type: string }
+        objetivo: { type: string }
+        ventana_dias: { type: integer }
+        datos:
+          type: object
+          additionalProperties: false
+          required: [entrenamiento, prueba, origen]
+          properties:
+            entrenamiento: { $ref: '#/components/schemas/DataSet' }
+            prueba: { $ref: '#/components/schemas/DataSet' }
+            origen: { type: string, description: Real UPG data or synthetic data calibrated on UPG figures }
+        umbral: { type: number, minimum: 0, maximum: 1 }
+        metricas:
+          type: object
+          additionalProperties: false
+          required: [accuracy, precision, recall, f1, roc_auc, matriz_confusion]
+          properties:
+            accuracy: { type: number }
+            precision: { type: number }
+            recall: { type: number }
+            f1: { type: number }
+            roc_auc: { type: number }
+            matriz_confusion:
+              type: object
+              additionalProperties: false
+              required: [vn, fp, fn, vp]
+              properties:
+                vn: { type: integer }
+                fp: { type: integer }
+                fn: { type: integer }
+                vp: { type: integer }
+        comparacion:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [modelo, elegido, accuracy, precision, recall, f1, roc_auc]
+            properties:
+              modelo: { type: string }
+              elegido: { type: boolean }
+              accuracy: { type: number }
+              precision: { type: number }
+              recall: { type: number }
+              f1: { type: number }
+              roc_auc: { type: number }
+        curva_roc:
+          type: array
+          maxItems: 25
+          items:
+            type: object
+            additionalProperties: false
+            required: [fpr, tpr]
+            properties:
+              fpr: { type: number }
+              tpr: { type: number }
+        importancia:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [variable, etiqueta, peso]
+            properties:
+              variable: { type: string }
+              etiqueta: { type: string }
+              peso: { type: number }
+        parametros:
+          type: object
+          additionalProperties: false
+          required: [variables, media, desviacion, coeficientes, intercepto]
+          properties:
+            variables:
+              type: array
+              minItems: 22
+              maxItems: 22
+              items: { type: string }
+            media: { type: array, items: { type: number } }
+            desviacion: { type: array, items: { type: number } }
+            coeficientes: { type: array, items: { type: number } }
+            intercepto: { type: number }
+    DataSet:
+      type: object
+      additionalProperties: false
+      required: [procesos, n, tasa_postulacion]
+      properties:
+        procesos:
+          type: array
+          items: { type: string }
+        n: { type: integer }
+        tasa_postulacion: { type: number }
+
+    Overview:
+      type: object
+      additionalProperties: false
+      required: [historico, proyeccion]
+      properties:
+        historico:
+          type: array
+          items:
+            $ref: '#/components/schemas/CycleSummary'
+        proyeccion:
+          allOf:
+            - $ref: '#/components/schemas/Projection'
+          nullable: true
+    CycleSummary:
+      type: object
+      additionalProperties: false
+      required: [proceso, vigente, interesados, postulantes, admitidos, conversion,
+                 mediana_horas_primera_respuesta, sintetico]
+      properties:
+        proceso: { type: string }
+        vigente: { type: boolean }
+        interesados: { type: integer }
+        postulantes: { type: integer }
+        admitidos: { type: integer }
+        conversion: { type: number, description: "Percentage, 1 decimal" }
+        mediana_horas_primera_respuesta: { type: number, nullable: true }
+        sintetico:
+          type: boolean
+          description: Additive (G16). True when every lead of the cycle is synthetic demo data.
+    Projection:
+      type: object
+      additionalProperties: false
+      required: [proceso, avance_calendario, interesados_hoy, fraccion_historica_a_esta_fecha,
+                 interesados_esperados_al_cierre, cierre_inscripciones]
+      properties:
+        proceso: { type: string }
+        avance_calendario: { type: number, description: "Percentage, 1 decimal" }
+        interesados_hoy: { type: integer }
+        fraccion_historica_a_esta_fecha: { type: number, minimum: 0, maximum: 1 }
+        interesados_esperados_al_cierre: { type: integer, nullable: true }
+        cierre_inscripciones: { type: string, format: date }
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+              description: Adds `model_unavailable` to the 001 error code list.
+            message: { type: string }
+            details:
+              type: object
+              additionalProperties: true
+            request_id: { type: string }
