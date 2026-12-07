@@ -6,14 +6,16 @@ Decisions: [research.md](../research.md) R1–R6, R8, R9, R13, R16. ADR-0011, AD
 
 | Resource | Key settings |
 |---|---|
-| Web service `crm-backend-stg` | `type: web`, `runtime: docker`, `plan: free`, `region: virginia`, `dockerfilePath: ./Dockerfile`, `healthCheckPath: /health/ready`, `autoDeployTrigger: checksPass`, `envVars`: `fromGroup: crm-stg-shared`, `DATABASE_URL` from `crm-stg` |
+| Web service `crm-backend-stg` | `type: web`, `runtime: docker`, `plan: free`, `region: virginia`, `dockerfilePath: ./Dockerfile`, `healthCheckPath: /health/ready`, `autoDeployTrigger: checksPass`, `envVars`: `fromGroup: crm-stg-shared`, `DATABASE_URL` from `crm-stg`, and every "dashboard" variable below as `sync: false` |
 | Database `crm-stg` | `plan: free`, `postgresMajorVersion: "16"`, `region: virginia` |
-| Environment group `crm-stg-shared` | the variables below |
+| Environment group `crm-stg-shared` | the variables below with a literal value |
 
 No cron job (ADR-0014). The file holds **no secret values**. Every row marked "dashboard" uses
-`sync: false`.
+`sync: false` **on the web service**, not in the group: Render ignores `sync: false` inside
+environment groups (found on the first deploy, 2026-12-07), and prompts for these values only
+when the Blueprint is first created. Later changes are made in the service's Environment tab.
 
-## Environment variables (`crm-stg-shared`)
+## Environment variables (dashboard rows on the service, literal rows in `crm-stg-shared`)
 
 | Variable | Value in the file | Notes |
 |---|---|---|

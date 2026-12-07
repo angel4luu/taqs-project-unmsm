@@ -14,24 +14,14 @@ services:
         fromDatabase:
           name: crm-stg
           property: connectionString
-
-databases:
-  - name: crm-stg
-    plan: free
-    postgresMajorVersion: "16"
-    region: virginia
-
-envVarGroups:
-  - name: crm-stg-shared
-    envVars:
+      # Secrets: Render prompts for these only when the Blueprint is first created.
+      # They live on the service because Render ignores `sync: false` inside env groups.
       - key: DJANGO_SECRET_KEY
         sync: false
       - key: DEMO_USER_PASSWORD
         sync: false
       - key: TURNSTILE_SECRET_KEY
         sync: false
-      - key: EMAIL_BACKEND
-        value: apps.notifications.backends.GmailAPIBackend
       - key: GMAIL_API_CLIENT_ID
         sync: false
       - key: GMAIL_API_CLIENT_SECRET
@@ -44,10 +34,23 @@ envVarGroups:
         sync: false
       - key: EMAIL_ALLOWED_RECIPIENTS
         sync: false
-      - key: CORS_ALLOWED_ORIGINS
-        value: https://posgrado-fisi-crm.vercel.app
       - key: CORS_ALLOWED_ORIGIN_REGEXES
         sync: false
+
+databases:
+  - name: crm-stg
+    plan: free
+    postgresMajorVersion: "16"
+    region: virginia
+
+envVarGroups:
+  # Non-secret settings only (env groups cannot hold `sync: false` variables).
+  - name: crm-stg-shared
+    envVars:
+      - key: EMAIL_BACKEND
+        value: apps.notifications.backends.GmailAPIBackend
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://posgrado-fisi-crm.vercel.app
       - key: PORTAL_BASE_URL
         value: https://posgrado-fisi-crm.vercel.app
       - key: NUM_PROXIES

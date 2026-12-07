@@ -21,7 +21,7 @@ The refresh token expires **7 days after issue** while the consent screen is in 
 
 ## Secrets
 
-Every `sync: false` value is entered in the Render dashboard and in a private, uncommitted team-machine env file. Never print it or add it to git. The literal, non-secret values are in `render.yaml`.
+Every `sync: false` value is declared on the web service `crm-backend-stg` (Render ignores `sync: false` inside environment groups) and entered in its **Environment** tab, plus a private, uncommitted team-machine env file. Render prompts for them only when the Blueprint is first created; to change one later, edit it in the service's Environment tab and redeploy. Never print it or add it to git. The literal, non-secret values are in `render.yaml`.
 
 | Variable | Source | Rotation |
 |---|---|---|
@@ -103,6 +103,7 @@ An environment with a paid plan can add one `cron` service using the same image,
 
 | Symptom | Check and action |
 |---|---|
+| `Set the DJANGO_SECRET_KEY environment variable` at start | The secrets are missing on the service. Add them in `crm-backend-stg` → Environment and redeploy. |
 | Startup refused with `core.W0xx` | Read the warning ID and fix the named setting in Render. Do not suppress the check; rerun deploy. |
 | Health check fails or redirects unexpectedly | Check startup, migrations, `RENDER_EXTERNAL_HOSTNAME`, database connection and `/health/ready`; see the latest deploy log. |
 | Browser CORS error | Compare the origin with `CORS_ALLOWED_ORIGINS` and the scope-limited preview regex; coordinate the Vercel scope with the frontend team. |
