@@ -450,7 +450,8 @@ components:
           properties:
             code:
               type: string
-              enum: [validation_error, captcha_failed, invalid_credentials, not_authenticated, permission_denied, not_found, invalid_transition, throttled, server_error]
+              # service_unavailable (503) was added by feature 006 for the admission assistant.
+              enum: [validation_error, captcha_failed, invalid_credentials, not_authenticated, permission_denied, not_found, invalid_transition, throttled, server_error, service_unavailable]
             message: { type: string, description: 'Spanish, safe to show' }
             details:
               type: object

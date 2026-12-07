@@ -1,0 +1,140 @@
+openapi: 3.0.3
+info:
+  title: Posgrado FISI Admission Assistant API
+  version: 1.0.0-feature-006
+  description: |
+    Additive contract for feature 006. The response mirrors the existing frontend widget.
+    This path is anonymous, rate-limited, and may answer from the FAQ when Gemini is unavailable.
+    It must be included in the generated project OpenAPI schema alongside feature 001 paths.
+servers:
+  - url: http://localhost:8000
+tags:
+  - name: admission-assistant
+paths:
+  /api/v1/ia/chat/:
+    post:
+      tags: [admission-assistant]
+      operationId: answerAdmissionQuestion
+      summary: Answer a public admission question
+      description: |
+        Anonymous. At most 10 requests/minute and 60/hour per ephemeral visitor key.
+        The final message must be from the visitor. The initial widget greeting is omitted.
+        Only approved public UPG facts may be used. A configured, approved paid Gemini key
+        enables LLM answers; otherwise the deterministic FAQ answers. No conversation is stored.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+            example:
+              messages:
+                - role: user
+                  content: ¿Cuáles son los requisitos para la maestría en Inteligencia Artificial?
+      responses:
+        '200':
+          description: Answer from Gemini or the FAQ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+              examples:
+                llm:
+                  value:
+                    respuesta: Consulta los requisitos publicados por la UNMSM. Si deseas orientación para tu caso, deja tus datos en el formulario Quiero información.
+                    fuente: llm
+                faq:
+                  value:
+                    respuesta: Puedo ayudarte con programas, requisitos, fechas y el proceso de admisión. Déjanos tus datos en el formulario Quiero información.
+                    fuente: faq
+        '400':
+          description: Invalid conversation, role, length, or request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                error:
+                  code: validation_error
+                  message: Envía una pregunta de hasta 500 caracteres.
+                  request_id: a1b2c3d4
+        '429':
+          description: Visitor rate limit reached
+          headers:
+            Retry-After:
+              description: Seconds until the visitor may retry
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                error:
+                  code: throttled
+                  message: Has enviado muchas preguntas. Intenta de nuevo en 60 segundos.
+                  request_id: a1b2c3d4
+        '503':
+          description: Abuse-control store unavailable; no Gemini call made
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                error:
+                  code: service_unavailable
+                  message: El asistente no está disponible por ahora. Intenta de nuevo más tarde.
+                  request_id: a1b2c3d4
+components:
+  schemas:
+    ChatRequest:
+      type: object
+      additionalProperties: false
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: Oldest first; final item must have role user.
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+    ChatMessage:
+      type: object
+      additionalProperties: false
+      required: [role, content]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1500
+          description: At most 500 characters when role is user; earlier assistant answers up to 1,500.
+    ChatResponse:
+      type: object
+      additionalProperties: false
+      required: [respuesta, fuente]
+      properties:
+        respuesta:
+          type: string
+          minLength: 1
+          description: Short Spanish answer ending with an invitation to the registration form.
+        fuente:
+          type: string
+          enum: [llm, faq]
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: object
+              additionalProperties: true
+            request_id: { type: string }

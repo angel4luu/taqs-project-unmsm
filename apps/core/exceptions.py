@@ -38,6 +38,14 @@ class CaptchaFailed(exceptions.APIException):
     default_detail = "No pudimos verificar que no eres un robot. Intenta de nuevo."
 
 
+class ServiceUnavailable(exceptions.APIException):
+    """A dependency the endpoint needs (for example the shared cache) is down. Retry later."""
+
+    status_code = 503
+    default_code = "service_unavailable"
+    default_detail = "El servicio no está disponible por ahora. Intenta de nuevo más tarde."
+
+
 class InvalidCredentials(exceptions.AuthenticationFailed):
     """A failed sign-in. The message never says whether the account exists."""
 
@@ -86,7 +94,7 @@ def api_exception_handler(exc, context):
             wait = int(exc.wait)
             headers["Retry-After"] = str(wait)
             message = f"Demasiados intentos. Vuelve a intentarlo en {wait} segundos."
-    elif isinstance(exc, InvalidTransition | CaptchaFailed):
+    elif isinstance(exc, InvalidTransition | CaptchaFailed | ServiceUnavailable):
         status, code, message = exc.status_code, exc.default_code, str(exc.detail)
     elif isinstance(exc, exceptions.APIException) and exc.status_code < 500:
         # Wrong method, media type or malformed body: keep the status.

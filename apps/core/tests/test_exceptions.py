@@ -44,6 +44,7 @@ def assert_envelope(response, status, code):
             "captcha_failed",
             "No pudimos verificar que no eres un robot. Intenta de nuevo.",
         ),
+        ("unavailable", 503, "service_unavailable", "El asistente no está disponible por ahora."),
     ],
 )
 def test_error_row(client, kind, status, code, message):

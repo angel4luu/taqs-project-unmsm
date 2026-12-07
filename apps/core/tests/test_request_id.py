@@ -129,3 +129,51 @@ def test_streamed_body_without_content_length_is_limited(size, status):
     assert response.status_code == status
     if status == 200:
         assert response.content == str(size).encode()
+
+
+# Per-path overrides (feature 006, T014a): only the listed route gets a larger limit.
+CHAT_PATH = "/api/v1/ia/chat/"
+CHAT_LIMIT = 49_152
+
+
+def test_the_chat_route_has_its_own_limit_in_settings(settings):
+    assert settings.BODY_SIZE_LIMIT_OVERRIDES == {CHAT_PATH: CHAT_LIMIT}
+    assert settings.DATA_UPLOAD_MAX_MEMORY_SIZE == LIMIT
+
+
+@pytest.mark.parametrize(
+    ("path", "size", "status"),
+    [
+        (CHAT_PATH, CHAT_LIMIT, 200),
+        (CHAT_PATH, CHAT_LIMIT + 1, 400),
+        ("/api/v1/registrations/", LIMIT, 200),
+        ("/api/v1/registrations/", LIMIT + 1, 400),
+        # Prefixes of the override do not inherit it.
+        ("/api/v1/ia/chat/extra/", LIMIT + 1, 400),
+    ],
+)
+def test_override_applies_only_to_its_exact_path(path, size, status):
+    from apps.core.middleware import BodySizeLimitMiddleware
+
+    def view(request):
+        return HttpResponse(str(len(request.body)))
+
+    request = RequestFactory().post(path, body(size), content_type="application/json")
+
+    response = BodySizeLimitMiddleware(view)(request)
+
+    assert response.status_code == status
+    if status == 200:
+        assert response.content == str(size).encode()
+
+
+def test_overridden_body_reaches_a_drf_view(client, settings):
+    settings.BODY_SIZE_LIMIT_OVERRIDES = {"/api/probe/echo/": LIMIT * 2}
+
+    accepted = post(client, "/api/probe/echo/", LIMIT * 2)
+    rejected = post(client, "/api/probe/echo/", LIMIT * 2 + 1)
+
+    assert accepted.status_code == 200
+    assert accepted.json()["length"] == LIMIT * 2 - len('{"text":""}')
+    assert rejected.status_code == 400
+    assert rejected.json()["error"]["message"] == TOO_LARGE

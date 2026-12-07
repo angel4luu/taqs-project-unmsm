@@ -1,0 +1,51 @@
+{
+  "checked_at": "2026-11-30",
+  "status": "preview_snapshot_pending_director_review",
+  "programs": [
+    {"name": "Maestría en Analítica de Datos e Inteligencia Artificial", "modality": "Semipresencial"},
+    {"name": "Maestría en Ciberseguridad", "modality": "Semipresencial"},
+    {"name": "Maestría en Ingeniería de Sistemas e Informática con mención en Gestión de Tecnología de Información y Comunicaciones", "modality": "Semipresencial"},
+    {"name": "Maestría en Ingeniería de Sistemas e Informática con mención en Ingeniería de Software", "modality": "Semipresencial"},
+    {"name": "Maestría en Inteligencia Artificial", "modality": "Semipresencial"},
+    {"name": "Doctorado en Deep Tech con enfoque en Inteligencia Artificial y Tecnologías Emergentes", "modality": "Semipresencial"},
+    {"name": "Doctorado en Ingeniería de Sistemas e Informática", "modality": "Presencial"}
+  ],
+  "facts": [
+    {
+      "topic": "programs",
+      "text": "La página de Ingenierías de la UNMSM enumera siete programas de la Facultad de Ingeniería de Sistemas e Informática: cinco maestrías y dos doctorados. La modalidad figura junto a cada programa.",
+      "source_url": "https://posgrado.unmsm.edu.pe/programas/areas/ingenieria",
+      "source_title": "Programas de Posgrado: Ingenierías",
+      "checked_at": "2026-11-30"
+    },
+    {
+      "topic": "requirements_master",
+      "text": "Para maestría, la página de requisitos pide resumen de hoja de vida documentado y foliado, constancia SUNEDU del grado de Bachiller, copia de documento de identidad y recibo de pago. La UPG puede pedir documentos adicionales según el programa.",
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/requisitos",
+      "source_title": "Requisitos para postular a un posgrado",
+      "checked_at": "2026-11-30"
+    },
+    {
+      "topic": "requirements_doctorate",
+      "text": "Para doctorado, la página de requisitos pide resumen de hoja de vida, constancia SUNEDU del grado de Maestro o Doctor, documento de identidad, certificado o constancia de idioma, recibo de pago y proyecto de investigación. La UPG puede pedir documentos adicionales.",
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/requisitos",
+      "source_title": "Requisitos para postular a un posgrado",
+      "checked_at": "2026-11-30"
+    },
+    {
+      "topic": "admission_steps",
+      "text": "La guía oficial organiza la postulación en ocho pasos: consultar cronograma, verificar vacantes, revisar requisitos, pagar inscripción, inscribirse por internet, enviar expediente, rendir evaluación y consultar resultados.",
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia",
+      "source_title": "Guía de admisión",
+      "checked_at": "2026-11-30"
+    },
+    {
+      "topic": "cost_policy",
+      "text": "La guía indica que el pago de inscripción se hace mediante SanMarket-UNMSM y se completa por BCP o Yape. Este resumen no incluye un monto de inscripción ni costo del programa.",
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia",
+      "source_title": "Guía de admisión",
+      "checked_at": "2026-11-30"
+    }
+  ],
+  "excluded": ["current registration dates", "exact fees", "class schedules", "application status"]
+}
