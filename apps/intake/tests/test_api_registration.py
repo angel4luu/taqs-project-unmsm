@@ -350,3 +350,25 @@ def test_s1_logs_no_name_email_or_phone(post, caplog, outcome):
     logged = "\n".join(f"{record.getMessage()} {record.__dict__!r}" for record in caplog.records)
     for personal in ("María", "Quispe", "maria@example.com", "987654321"):
         assert personal not in logged
+
+
+def test_demo_bypass_accepts_a_registration_without_a_token(post, settings):
+    settings.TURNSTILE_DEMO_BYPASS = True
+    settings.DEMO_ENVIRONMENT = True
+    data = payload()
+    del data["turnstile_token"]
+
+    response = post(data)
+
+    assert response.status_code == 201
+    assert Lead.objects.count() == 1
+
+
+def test_demo_bypass_needs_a_demo_environment(post, settings):
+    settings.TURNSTILE_DEMO_BYPASS = True
+    settings.DEMO_ENVIRONMENT = False
+
+    response = post(payload(turnstile_token=""))
+
+    assert response.status_code == 400
+    assert_nothing_stored()

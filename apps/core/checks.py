@@ -6,7 +6,7 @@ Messages name settings, never their values.
 """
 
 from django.conf import settings
-from django.core.checks import Tags, register
+from django.core.checks import Info, Tags, register
 from django.core.checks import Warning as CheckWarning
 
 REAL_VERIFIER = "apps.intake.turnstile.verify"
@@ -28,6 +28,15 @@ def _warn(condition, message, number):
 @register(Tags.security, deploy=True)
 def check_turnstile(app_configs, **kwargs):
     secret = getattr(settings, "TURNSTILE_SECRET_KEY", "")
+    if _demo_bypass_active():
+        # Not fatal: start-up shows that public registration has no bot check (feature 005).
+        return [
+            Info(
+                "TURNSTILE_DEMO_BYPASS is on: public registration skips the bot check "
+                "(demo environment only).",
+                id="core.I001",
+            )
+        ]
     return [
         *_warn(
             not secret,
@@ -107,3 +116,19 @@ def check_email(app_configs, **kwargs):
             10,
         ),
     ]
+
+
+def _demo_bypass_active():
+    return getattr(settings, "TURNSTILE_DEMO_BYPASS", False) and getattr(
+        settings, "DEMO_ENVIRONMENT", False
+    )
+
+
+@register(Tags.security, deploy=True)
+def check_demo_bypass(app_configs, **kwargs):
+    return _warn(
+        getattr(settings, "TURNSTILE_DEMO_BYPASS", False)
+        and not getattr(settings, "DEMO_ENVIRONMENT", False),
+        "TURNSTILE_DEMO_BYPASS is only allowed in a demo environment.",
+        11,
+    )

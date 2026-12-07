@@ -271,6 +271,9 @@ error rate and response times in the repository.
   the frontend team's own preview origins.
 - **FR-008**: The bot check MUST be configured with staging's real secret and the frontend's
   production and preview hostnames; staging MUST NOT use the test or fake verifier.
+  **Accepted demo exception (2026-12-07)**: the deployed frontend has no Turnstile widget, so
+  staging may skip the bot check with an explicit flag that only works in a demo environment,
+  is visible at start-up, and is recorded in the security checklist (C11). Throttling stays on.
 - **FR-009**: The runbook MUST state the API address the frontend must use and the frontend
   team MUST be given it, together with the bot check's site key.
 - **FR-010**: The staff portal links in emails (feature 003) MUST point at the deployed

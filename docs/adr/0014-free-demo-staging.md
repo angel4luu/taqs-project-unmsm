@@ -36,6 +36,10 @@ For the MVP staging environment:
   The digest and any retries run by hand from a team machine with
   `python manage.py run_scheduled_jobs [--digest-now]` against staging's external database URL,
   which is how feature 003 defines its own validation ("running the scheduler by hand").
+- **Bot check bypass for the demo.** The deployed frontend has no Turnstile widget yet, so
+  staging sets `TURNSTILE_DEMO_BYPASS=true`. It only takes effect when `DEMO_ENVIRONMENT=true`,
+  shows as `core.I001` at start-up, and `core.W011` refuses it anywhere else. Throttling stays.
+  Recorded as an accepted exception (security checklist C11); removed once the widget ships.
 - Everything else in ADR-0011 stands: free Docker web service, free PostgreSQL 16, `virginia`,
   migrations at container start, deploy after CI checks pass.
 

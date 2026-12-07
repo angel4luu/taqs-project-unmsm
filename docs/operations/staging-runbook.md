@@ -21,13 +21,13 @@ The refresh token expires **7 days after issue** while the consent screen is in 
 
 ## Secrets
 
-Every `sync: false` value is entered in the Render dashboard and in a private, uncommitted team-machine env file. Never print it or add it to git. The literal, non-secret values are in `render.yaml`.
+Every `sync: false` value is declared on the web service `crm-backend-stg` (Render ignores `sync: false` inside environment groups) and entered in its **Environment** tab, plus a private, uncommitted team-machine env file. Render prompts for them only when the Blueprint is first created; to change one later, edit it in the service's Environment tab and redeploy. Never print it or add it to git. The literal, non-secret values are in `render.yaml`.
 
 | Variable | Source | Rotation |
 |---|---|---|
 | `DJANGO_SECRET_KEY` | Generate 50+ random characters on the team machine | Replace in Render and the private file; **everyone is signed out** because it signs Django sessions and JWTs |
 | `DEMO_USER_PASSWORD` | Random password shared privately with demo users | Replace, then rerun `seed_demo_data` so the demo accounts receive it |
-| `TURNSTILE_SECRET_KEY` | Frontend team's Cloudflare widget for the production hostname | Ask the frontend team to rotate; set the new value in Render |
+| `TURNSTILE_SECRET_KEY` | Frontend team's Cloudflare widget for the production hostname. While `TURNSTILE_DEMO_BYPASS=true` (the frontend has no widget yet) any placeholder works | Ask the frontend team to rotate; set the new value in Render, then set `TURNSTILE_DEMO_BYPASS=false` in `crm-stg-shared` |
 | `GMAIL_API_CLIENT_ID` | Google Cloud OAuth Web client | Replace the client and renew the refresh token |
 | `GMAIL_API_CLIENT_SECRET` | Same OAuth client | Rotate in Google Cloud and update Render and the private file |
 | `GMAIL_API_REFRESH_TOKEN` | OAuth 2.0 Playground's long `1//…` token | Reauthorise in Playground before its 7-day expiry |
@@ -103,6 +103,7 @@ An environment with a paid plan can add one `cron` service using the same image,
 
 | Symptom | Check and action |
 |---|---|
+| `Set the DJANGO_SECRET_KEY environment variable` at start | The secrets are missing on the service. Add them in `crm-backend-stg` → Environment and redeploy. |
 | Startup refused with `core.W0xx` | Read the warning ID and fix the named setting in Render. Do not suppress the check; rerun deploy. |
 | Health check fails or redirects unexpectedly | Check startup, migrations, `RENDER_EXTERNAL_HOSTNAME`, database connection and `/health/ready`; see the latest deploy log. |
 | Browser CORS error | Compare the origin with `CORS_ALLOWED_ORIGINS` and the scope-limited preview regex; coordinate the Vercel scope with the frontend team. |
@@ -115,3 +116,6 @@ An environment with a paid plan can add one `cron` service using the same image,
 | Date | Step | Result | Follow-up |
 |---|---|---|---|
 | 2026-12-07 | Google Cloud setup; direct Gmail API test send | HTTP 200 | Refresh token issued this date; renew before its 7-day expiry. |
+| 2026-12-07 | Blueprint created; first deploy | Failed: `DJANGO_SECRET_KEY` missing, because Render ignores `sync: false` inside env groups | Secrets added on the service's Environment tab; `render.yaml` fixed to declare them on the service. |
+| 2026-12-07 | Redeploy | Live at `https://crm-backend-stg-cpyg.onrender.com` (the name without suffix belongs to another Render user). `/health/ready` 200, `/api/docs/` 200, admin banner shown, HTTP→HTTPS 301, HSTS/nosniff/DENY/COOP headers, CORS allows the Vercel origin and not others, `/api/v1/leads/` 401 without a token | Seed demo data next. |
+| 2026-12-07 | Seed from a team machine (external DB URL) | Superuser created (`createsuperuser --noinput`); 2 demo users and 62 demo leads; 3 synthetic cycles (1,000 prospects each); model `20261207-1620` published (ROC AUC 0.781 on 2026-II). About 5 minutes in total over the internet | Demo bot-check bypass (C11 exception) ships next. |

@@ -106,3 +106,28 @@ def test_the_setting_swaps_in_the_fake(fake_turnstile):
     assert verifier("cualquier-token", REMOTE_IP) is True
     assert verifier("fail", REMOTE_IP) is False
     assert verifier("", REMOTE_IP) is False
+
+
+# Demo bypass (feature 005): the deployed frontend has no widget yet.
+
+
+def test_demo_bypass_accepts_without_a_token(settings, fake_turnstile):
+    settings.TURNSTILE_DEMO_BYPASS = True
+    settings.DEMO_ENVIRONMENT = True
+    verifier = turnstile.get_verifier()
+
+    assert verifier is turnstile.demo_bypass
+    assert verifier("", REMOTE_IP) is True
+
+
+def test_demo_bypass_is_ignored_outside_a_demo_environment(settings, fake_turnstile):
+    settings.TURNSTILE_DEMO_BYPASS = True
+    settings.DEMO_ENVIRONMENT = False
+    verifier = turnstile.get_verifier()
+
+    assert isinstance(verifier, turnstile.FakeVerifier)
+    assert verifier("", REMOTE_IP) is False
+
+
+def test_demo_bypass_is_off_by_default(settings):
+    assert settings.TURNSTILE_DEMO_BYPASS is False

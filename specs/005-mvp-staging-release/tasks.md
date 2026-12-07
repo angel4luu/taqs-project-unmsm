@@ -161,6 +161,12 @@ CI passes on `main`.
 
 ---
 
+## Phase 9b: Demo bot-check bypass (added 2026-12-07)
+
+- [X] T043 [US2] Test-first `TURNSTILE_DEMO_BYPASS` (default off; effective only with `DEMO_ENVIRONMENT=true`): `apps.intake.turnstile.demo_bypass`/`get_verifier()`, `core.I001` notice replacing W001–W003, `core.W011` outside demo; tests in `apps/intake/tests/test_turnstile.py`, `apps/intake/tests/test_api_registration.py`, `apps/core/tests/test_deploy_checks.py`; flag in `render.yaml`; FR-008 exception, C11 accepted exception, ADR-0014, runbook and contracts updated
+
+---
+
 ## Phase 10: Polish & cross-cutting
 
 - [X] T038 [P] Update `docs/architecture/overview.md` deployment section (free web + free Postgres, no cron on staging, Gmail API backend, commands from a team machine) and answer OQ-1/OQ-2 as decided
