@@ -1,0 +1,110 @@
+# Quickstart: IA and Analytics (002)
+
+**Date**: 2026-12-06 · **Plan**: [plan.md](plan.md) · **Contract**: [contracts/openapi.yaml](contracts/openapi.yaml)
+
+Validation guide for the three staff endpoints, the synthetic history and the training run.
+Shapes are in the contract; rules in [data-model.md](data-model.md).
+
+## Prerequisites
+
+```bash
+cp .env.example .env            # DEMO_DATA_ALLOWED=true locally
+docker compose up --build -d
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py seed_demo_data        # demo users + current cycle 2027-I
+```
+
+Sign in as a demo staff user and keep the token (001 quickstart, S2):
+
+```bash
+TOKEN=$(curl -s localhost:8000/api/v1/auth/token/ -H 'Content-Type: application/json' \
+  -d '{"username":"<demo personal email>","password":"<demo password>"}' | jq -r .access)
+AUTH="Authorization: Bearer $TOKEN"
+```
+
+## Q1. No model yet (G15, Edge Cases)
+
+```bash
+curl -s -H "$AUTH" localhost:8000/api/v1/ia/predictions/ | jq   # 503 model_unavailable
+curl -s -H "$AUTH" localhost:8000/api/v1/ia/model/ | jq         # 503 model_unavailable
+curl -s -H "$AUTH" localhost:8000/api/v1/reports/overview/ | jq # 200, history of 2027-I only
+```
+
+Expected: both IA calls return `{"error": {"code": "model_unavailable", "message": "El modelo de
+predicción aún no está disponible.", ...}}`; the overview works, and `proyeccion` has
+`interesados_esperados_al_cierre: null` (no earlier cycle).
+
+## Q2. Synthetic history (FR-013)
+
+```bash
+docker compose exec web python manage.py seed_demo_history --dry-run
+docker compose exec web python manage.py seed_demo_history
+docker compose exec web python manage.py seed_demo_history       # second run: every cycle skipped
+```
+
+Expected: about 1,000 leads in each of 2025-II, 2026-I and 2026-II. The overview now shows four
+rows; the three past ones have `sintetico: true`, conversion within one point of 24.1 / 26.2 /
+26.8 %, and median first response near 32 h. With `DEMO_DATA_ALLOWED=false` the command refuses
+to run.
+
+## Q3. Training (Story 3)
+
+```bash
+docker compose exec web python manage.py train_model --dry-run   # prints the card, publishes nothing
+docker compose exec web python manage.py train_model             # publishes and activates
+```
+
+Expected:
+
+- Training cycles `2025-II, 2026-I`, test cycle `2026-II`; `datos.origen` says synthetic.
+- Logistic regression ROC AUC ≥ baseline + 0.05; three rows in `comparacion`, one `elegido`.
+- `GET /ia/model/` returns the new `version`. Running again publishes a second version; only the
+  newest is active, the older is kept (admin list for a superuser at `/gestion/`).
+- Under 2 minutes for about 3,000 leads (SC-005).
+- Failure path: with only one closed cycle the command stops with a Spanish message and exit code
+  1, and the active model (if any) stays the same.
+
+## Q4. Predictions (Story 1)
+
+```bash
+curl -s -H "$AUTH" localhost:8000/api/v1/ia/predictions/ | jq '.pronostico, (.leads | to_entries[:3])'
+```
+
+Check:
+
+- every 2027-I lead appears, keyed by `PG-…`; past-cycle leads do not
+- applied leads `{"probabilidad": 1, "nivel": "postuló", "factores": []}`, lost leads `cerrado`
+- open leads have `provisional`, a level matching the 0.40 / 0.20 thresholds, at most 4 factors
+- `pronostico.abiertos == alta + media + baja`; `postulantes_proyectados ≈ postulantes_actuales +
+  postulantes_esperados_de_abiertos`
+- add a WhatsApp note to an open lead (001 S4), request again: its `contactos` factor or
+  probability changes (Story 1 scenario 5)
+- response under 2 s (SC-004)
+
+## Q5. Access (SC-006, FR-016)
+
+```bash
+for p in ia/predictions ia/model reports/overview; do
+  curl -s -o /dev/null -w "$p %{http_code}\n" localhost:8000/api/v1/$p/; done        # 401 each
+```
+
+A signed-in user who is in neither staff group gets 403; the Director and Personal UPG demo users
+both get 200.
+
+## Q6. Frontend end-to-end (SC-001)
+
+Point the frontend at the backend (001 quickstart, frontend section), sign in, and open the
+dashboard, the prospect list and "IA y Analítica". Expected: forecast banner, probability column,
+model card, confusion matrix, history chart and projection all render from API data, with no
+console errors and no frontend changes.
+
+## Automated checks
+
+```bash
+docker compose exec web uv run pytest apps/ia apps/reporting apps/leads tests/contract
+docker compose exec web uv run pytest -m slow apps/ia apps/reporting     # SC-004, SC-005 budgets
+docker compose exec web uv run python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yaml
+```
+
+Plus the full quality gates in `CLAUDE.md`. The parity test (`apps/ia/tests/test_parity.py`)
+must pass with 100 % of the frontend cases (SC-002).

@@ -40,6 +40,7 @@ The public chat assistant (G12) moved to feature `006-admission-assistant`.
 | G13 | The frontend shows IA figures to both roles. | Both staff roles (001 FR-013 matrix). Anonymous → 401. |
 | G14 | `/portal/ia/` page and `services/ia.ts` use a different, rule-based "probability". The page is not in the navigation. | Out of scope. Suggest the frontend team delete it (optional, not required). |
 | G15 | When predictions fail, `store.tsx` sets them to `null` and the portal hides IA figures. | No model → `503` with `model_unavailable` code and Spanish message; portal degrades gracefully. |
+| G16 | Story 2 scenario 4 asks the history to say when data is synthetic, but the history row has no field for it. | **Added by the plan (2026-12-06)**: an extra boolean `sintetico` on each history row. Additive; the frontend ignores unknown fields and may show it later. |
 
 ## 3. Contract (from the frontend types)
 
@@ -76,7 +77,8 @@ GET /api/v1/ia/model/           (staff)
 
 GET /api/v1/reports/overview/   (staff)
 200 { "historico": [{"proceso","vigente","interesados","postulantes","admitidos",
-                     "conversion","mediana_horas_primera_respuesta"|null}],
+                     "conversion","mediana_horas_primera_respuesta"|null,
+                     "sintetico"}],   # sintetico: additive (G16)
       "proyeccion": {"proceso","avance_calendario","interesados_hoy",
                      "fraccion_historica_a_esta_fecha",
                      "interesados_esperados_al_cierre"|null,"cierre_inscripciones"} | null }
