@@ -223,6 +223,21 @@ All settings are environment variables (see `.env.example`); defaults keep Gemin
   *Uso mensual del asistente*.
 - **CI**: never configure a live key. Tests force the gates closed and use a fake provider.
 
+**First local live run (developer test, 2026-12-06):** The key came from the local `.env`.
+`ASSISTANT_GEMINI_ENABLED` and `ASSISTANT_GEMINI_APPROVED` were set for that server process only,
+and every question was synthetic. This is not the T052/T053 approval: `.env.example` and every
+shared environment keep both flags `false`.
+- `gemini-3.5-flash-lite` answered every request in 1.5–1.8 s, and 12 calls cost US$0.0072.
+- The run found and fixed three guard problems:
+  - numbered lists ("1.") were rejected as invented figures;
+  - markdown `**` reached the visitor;
+  - the model's own invitation was repeated before the standard one.
+- The model also dropped the "demostración" label from the 2027-I dates once. The guard now adds
+  “Estas fechas son de demostración, no son fechas oficiales de la UPG.” whenever demo dates
+  appear without the label.
+- An attack prompt stayed on admissions, a follow-up used the conversation, and an email and DNI
+  in the question never appeared in the server log.
+
 ## 4. Live Gemini and widget acceptance
 
 Only after the prerequisites above are approved, configure `GEMINI_API_KEY`, verify that its
