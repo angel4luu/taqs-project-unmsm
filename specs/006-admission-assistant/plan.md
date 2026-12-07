@@ -54,7 +54,10 @@ measured over at least 100 sequential requests after warm-up on the target envir
 hard provider deadline 8 seconds; no provider call for invalid, throttled or over-cap requests.
 
 **Constraints**: Exact Spanish response fields `respuesta` and `fuente`; public anonymous route;
-1–20 messages, 500 characters each; 10/min and 60/hour per ephemeral visitor key; US$5/month
+1–20 messages, visitor messages ≤500 characters and earlier assistant answers ≤1,500
+characters; request body ≤48 KiB for this route only (001's global limit is 10 KiB and a full
+legal conversation measures up to ~21 KB plain or ~42 KB with accented text); no
+authentication classes, so a stale staff token never causes 401; 10/min and 60/hour per ephemeral visitor key; US$5/month
 default cap; no lead/staff access; no chat body or answer in persistent logs/storage; no provider
 call until the paid-project and privacy gates are cleared.
 

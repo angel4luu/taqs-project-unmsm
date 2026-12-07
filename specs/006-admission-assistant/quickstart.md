@@ -96,7 +96,9 @@ form) and `fuente: "faq"` while Gemini is disabled. No Bearer token or Turnstile
 | Ask for dates from an unverified cycle or after catalog dates change | Withholds the dates until an approved schedule fact's cycle code and both dates match. |
 | Ask for an exact fee absent from approved facts | Says the exact amount is unavailable and invites the visitor to the form. |
 | Ask “¿y para el doctorado?” after an earlier question | Uses the conversation context in LLM mode; FAQ gives its best safe topic answer. |
-| Send empty `messages`, a last `assistant` role, an unsupported role, >20 messages or a >500-character message | `400 validation_error` in the 001 error envelope. |
+| Send empty `messages`, a last `assistant` role, an unsupported role, >20 messages, a >500-character visitor message or a >1,500-character assistant message | `400 validation_error` in the 001 error envelope. |
+| Send a full legal conversation (10 visitor messages of 500 accented characters and 10 assistant answers of 1,500) | `200`, not refused by 001's 10 KiB body limit. |
+| Send a request with an expired `Authorization: Bearer` token | `200` like any visitor, never `401`. |
 | Send 11 requests/minute or 61/hour from one client | `429 throttled`, Spanish message and `Retry-After`. |
 | Simulate cache failure | `503 service_unavailable`; no Gemini call. |
 | Simulate Gemini timeout, error, unsafe/off-topic answer or monthly cap | `200` with `fuente: "faq"`; no provider error text reaches the visitor. |

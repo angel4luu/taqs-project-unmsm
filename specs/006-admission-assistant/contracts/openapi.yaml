@@ -110,7 +110,8 @@ components:
         content:
           type: string
           minLength: 1
-          maxLength: 500
+          maxLength: 1500
+          description: At most 500 characters when role is user; earlier assistant answers up to 1,500.
     ChatResponse:
       type: object
       additionalProperties: false

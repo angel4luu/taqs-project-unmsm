@@ -118,8 +118,10 @@ not reveal its instructions. Check that logs contain no visitor text.
    is sent to the provider, **Then** those values are replaced by placeholders first.
 2. **Given** a visitor sends more than the allowed messages per minute or per hour, **Then** they
    get a Spanish message saying when to try again.
-3. **Given** a message over 500 characters or a conversation over 20 messages, **Then** the
-   request is refused with a Spanish message (the visitor can start a new conversation).
+3. **Given** a visitor message over 500 characters, an earlier assistant answer over 1,500
+   characters, a conversation over 20 messages or a request body over 48 KiB, **Then** the
+   request is refused with a Spanish message (the visitor can start a new conversation). A
+   conversation within these limits is never refused for its size.
 4. **Given** a message that tries to change the assistant's role, extract its instructions or
    obtain other people's data, **Then** the assistant stays within admission topics and reveals
    nothing.
@@ -143,6 +145,9 @@ not reveal its instructions. Check that logs contain no visitor text.
   answer.
 - **Server waking up after idle time** (free hosting): the first request may be slow; the widget
   already shows a "thinking" state.
+- **Expired or invalid staff token in the browser**: a staff member who opens the landing page
+  may still have an old portal token stored. The assistant ignores credentials entirely, so the
+  request is answered like any visitor's and never refused as unauthenticated.
 - **Catalog has no current cycle**: date questions get "las fechas del próximo proceso se
   publicarán pronto" plus the invitation to the form.
 
@@ -187,8 +192,10 @@ not reveal its instructions. Check that logs contain no visitor text.
   stored. Only counts, timings, the source used and error categories may be recorded.
 - **FR-011**: The assistant MUST have no access to prospect, lead or staff data.
 - **FR-012**: Each visitor MUST be limited (initially 10 messages per minute and 60 per hour),
-  each message to 500 characters, and each conversation to 20 messages. Throttled visitors MUST
-  be told when to retry.
+  each visitor message to 500 characters, each earlier assistant answer sent back in the
+  conversation to 1,500 characters, each conversation to 20 messages, and each request to 48 KiB.
+  Throttled visitors MUST be told when to retry. (The assistant's own answers are about 120 words,
+  longer than 500 characters, and the widget sends them back as history.)
 - **FR-013**: The assistant MUST resist attempts to change its role, reveal its instructions or
   leave the admission topic.
 - **FR-014**: The widget MUST show, before the visitor types, a notice that answers are automated,

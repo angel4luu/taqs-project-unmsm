@@ -3,7 +3,9 @@ Sync Impact Report
 - Version: 1.1.0 → 1.2.0 proposed (MINOR: one bounded public assistant endpoint)
 - Modified:
   - IV. Personal Data Protection: permits `/api/v1/ia/chat/` with rate, size, privacy and cost
-    limits; registration alone requires a bot check
+    limits; registration alone requires a bot check; also lists staff sign-in and health checks
+    as public (closes feature 001's recorded deviation D1)
+  - Technology Stack › Auth: default permission is the staff role check (closes 001's D5)
   - Technology Stack › Auth: distinguishes registration from the assistant
 - Driven by: feature 006 and proposed ADR-0012
 - Follow-up: approval by at least two team members in the PR, account-specific privacy and
@@ -79,9 +81,10 @@ Prospects' personal data is covered by Peru's Ley N.º 29733 (Personal Data Prot
 - Public registration MUST capture explicit, timestamped consent to data processing. Records
   without consent MUST NOT be stored.
 - Access MUST be role-based. Initial roles are Director de Posgrado (read all, reports) and
-  UPG staff (manage prospects). Public endpoints MUST be limited to registration and the
-  admission assistant at `/api/v1/ia/chat/`. Both MUST be rate-limited and protected against
-  abuse. Registration requires a bot check. The assistant MUST limit message size and
+  UPG staff (manage prospects). Public endpoints MUST be limited to registration, the
+  admission assistant at `/api/v1/ia/chat/`, staff sign-in and health checks. Registration, the
+  assistant and sign-in MUST be rate-limited and protected against abuse; health checks MUST
+  expose no data. Registration requires a bot check. The assistant MUST limit message size and
   conversation length, have no access to prospect or staff data, redact common identifiers
   before any provider call, and fall back to approved public admission facts when the provider
   is unavailable or its spending cap is reached. Visitor messages and answers MUST NOT be
@@ -119,7 +122,8 @@ also easier for UPG and FISI IT to take over afterwards.
   the demo-data MVP (ADR-0010). The Django admin uses session authentication. Public API views
   are anonymous and must opt in explicitly. Registration uses Cloudflare Turnstile and
   throttling; the admission assistant uses throttling, bounded input and a spending cap because
-  its existing frontend widget has no bot-check token. DRF defaults to `IsAuthenticated`.
+  its existing frontend widget has no bot-check token. The DRF default permission is the staff
+  role check (authenticated and in a staff group; deny by default).
 - **Background work**: Management commands run from a Render cron job (ADR-0011). No Celery,
   Redis or broker without a new ADR (ADR-0005).
 - **Deployment**: Render (web service from the Docker image, Render Postgres, cron job, declared

@@ -74,7 +74,7 @@ The cap is configured in environment, initially US$5. On a new UTC month a new r
 
 | Object | Fields | Lifecycle |
 |---|---|---|
-| `Conversation` | 1–20 ordered `{role, content}` messages; roles `user` or `assistant`; final role `user`; content 1–500 characters | Request memory only; never persisted. |
+| `Conversation` | 1–20 ordered `{role, content}` messages; roles `user` or `assistant`; final role `user`; content 1–500 characters for `user`, 1–1,500 for `assistant`; whole request ≤48 KiB | Request memory only; never persisted. |
 | `AssistantAnswer` | `respuesta`, `fuente` (`llm` or `faq`) | Response memory only; never persisted. |
 | `PublicKnowledge` | active program names/descriptions, verified current-cycle dates, approved fact bodies | Rebuilt from database on each request; bounded; not a transcript. |
 | Throttle counter | HMAC of trusted IP plus minute/hour window and count | Shared database cache, expires after window; no raw IP or message text. |
