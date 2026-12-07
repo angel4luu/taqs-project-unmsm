@@ -152,3 +152,10 @@ def test_demo_dates_feed_digest_without_sending_email(demo, django_capture_on_co
     ]
     assert 6 <= median(response_hours) <= 72
     assert not mail.outbox
+
+
+def test_no_follow_up_date_before_the_lead_was_created(demo):
+    call_command("seed_demo_data")
+
+    for lead in Lead.objects.filter(follow_up_at__isnull=False):
+        assert lead.follow_up_at > lead.created_at, lead.public_id

@@ -31,7 +31,7 @@ escaped in HTML.
   2. Summary line: `Sin atender: {n1} · Seguimientos para hoy o vencidos: {n2} · Sin actividad: {n3}`
   3. One section per non-empty group, in this order, oldest first. Each line:
      - **Sin atender**: `{first_name} {last_name} · {program short_name | "Por definir (orientación)"} · registrado hace {N} días` → link
-     - **Seguimientos para hoy o vencidos**: `… · {stage label} · seguimiento: {dd-mmm} ({"hoy" | "vencido hace N días"})` → link
+     - **Seguimientos para hoy o vencidos**: `… · {stage label} · programado para el {dd-mmm} ({"hoy" | "vencido hace N días"})` → link
      - **Sin actividad**: `… · {stage label} · sin actividad hace {N} días` → link
      - Link: `{PORTAL_BASE_URL}/portal/interesado/?id={public_id}`
   4. Footer: `Este resumen se envía de lunes a sábado desde las 08:00. Abrir el portal: {PORTAL_BASE_URL}/portal/`

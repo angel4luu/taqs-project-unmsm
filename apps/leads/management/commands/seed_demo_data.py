@@ -212,10 +212,15 @@ class Command(BaseCommand):
             add_note(lead.public_id, NoteKind.NOTE, body, actor=personal)
 
     def _schedule(self, rng, number: int, lead, target: Stage, personal: User) -> None:
-        """A next follow-up date on most open leads; about one in four of them is overdue."""
+        """A next follow-up date on most open leads; about one in four of them is overdue.
+
+        Never before the lead was created (after backdating), so a fresh lead is not overdue.
+        """
         if target in CLOSED_STAGES or rng.random() < 0.3:
             return
         offset = timedelta(days=rng.randint(1, 14), hours=rng.randint(9, 17))
         today = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
         when = today - offset if number % 4 == 0 else today + offset
+        lead.refresh_from_db(fields=["created_at"])
+        when = max(when, lead.created_at + timedelta(hours=2))
         set_follow_up(lead.public_id, when, actor=personal)

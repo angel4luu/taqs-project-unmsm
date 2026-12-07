@@ -122,3 +122,17 @@ def test_unreachable_staff_never_fails_the_run():
     again = send_digests(MONDAY + timedelta(minutes=15))
     assert (first.recipients, first.sent, first.failed) == (1, 1, 0)
     assert (again.already_sent, again.failed) == (1, 0)
+
+
+def test_follow_up_line_reads_as_a_scheduled_date():
+    UserFactory(personal=True, email="personal@posgrado.demo")
+    row = LeadFactory(stage=Stage.FOLLOW_UP)
+    Lead.objects.filter(pk=row.pk).update(
+        created_at=MONDAY - timedelta(days=10),
+        last_activity_at=MONDAY - timedelta(hours=1),
+        follow_up_at=MONDAY - timedelta(days=2),
+    )
+    send_digests(MONDAY)
+    body = mail.outbox[0].body
+    assert "En seguimiento · programado para el 05-dic (vencido hace 2 días)" in body
+    assert "seguimiento: " not in body

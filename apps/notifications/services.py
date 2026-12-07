@@ -190,7 +190,7 @@ def _recipient_context(user, leads, now):
                 days = (local_now.date() - follow_day).days
                 status = "hoy" if days == 0 else f"vencido hace {days} días"
                 short_month = _MONTHS[follow_day.month - 1][:3]
-                waiting = f"seguimiento: {follow_day.day:02d}-{short_month} ({status})"
+                waiting = f"programado para el {follow_day.day:02d}-{short_month} ({status})"
             else:
                 days = (now - lead.last_activity_at).days
                 waiting = f"sin actividad hace {days} días"
