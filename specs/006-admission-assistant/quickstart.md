@@ -4,11 +4,12 @@ Phase 0 runs independently on localhost before feature 001 exists. The Django in
 requires feature 001's foundation. The endpoint shape is in [contracts/openapi.yaml](contracts/openapi.yaml); persistence
 and safety rules are in [data-model.md](data-model.md).
 
-**T008 prerequisite check (2026-11-30): blocked for Django integration.** Neither this branch nor the available local
-and remote 001 branches contain `apps/catalog/models.py`, `apps/core/exceptions.py`,
-`config/settings/base.py`, `config/urls.py`, PostgreSQL pytest configuration, the database cache,
-or `manage.py`. Feature 001's foundation must be implemented and integrated before the Django
-integration tasks can run. The standalone preview can run now.
+**T008 prerequisite check (re-run 2026-12-06): passed.** Feature 001 is merged into `main`
+(PR #1, `284aee9`) and this branch is rebased on it. `apps/catalog/models.py`,
+`apps/core/exceptions.py`, `config/settings/base.py`, `config/urls.py`, `manage.py`, the
+PostgreSQL pytest configuration (`pyproject.toml`, `conftest.py`) and the database cache
+(`DatabaseCache`) all exist. The Django integration tasks can run. (The first check, on
+2026-11-30, found the foundation absent.)
 
 ## Phase 0: independent preview
 
