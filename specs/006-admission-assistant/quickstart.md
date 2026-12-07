@@ -112,6 +112,22 @@ For the response-time check, warm the target environment, then measure at least 
 successful model responses and 100 FAQ responses. At least 95 in each set must meet the 6-second
 and 1-second limits respectively. Verify the monthly cap remains shared after a model change.
 
+**US1 validation (T029, 2026-12-06):** On PostgreSQL, the full suite passed (637 tests;
+`apps/ia` coverage 97%), with ruff, the migration check and `spectacular --validate
+--fail-on-warn` all clean. A local HTTP run (`runserver` with test settings, after
+`seed_admission_facts`) returned `200 {respuesta, fuente: "faq"}` with `Cache-Control: no-store`
+and no Bearer or Turnstile token. A last `assistant` message with a stale `Authorization` header
+returned `400 validation_error` (“El último mensaje debe ser una pregunta del visitante.”), not
+`401`. A 20-message conversation at the length limits with accented text (40,724 bytes of UTF-8,
+as the widget's `JSON.stringify` sends it) returned `200`. The access log held only method, path,
+status and duration. The fake-provider tests check the `llm` path: the conversation reaches the
+provider in order, catalog and fact edits change the next answer, and invented fees, off-topic,
+non-Spanish or over-long model output falls back to `faq`. No Gemini request was made.
+
+Note: the 48 KiB limit counts bytes. A client that escapes every accented character as
+`\u00e1` (Python's `json.dumps` default) sends about 6 bytes per character, so the same
+conversation would be about 115 KB and be refused. The widget sends raw UTF-8.
+
 ## 3. Automated gates
 
 ```bash

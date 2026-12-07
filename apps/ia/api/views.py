@@ -1,15 +1,42 @@
 """The public admission assistant endpoint (feature 006)."""
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiExample, extend_schema
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.api.serializers import error_responses
-from apps.core.exceptions import ServiceUnavailable
-from apps.ia.api.serializers import ChatResponseSerializer, ChatSerializer
+from apps.ia.api.serializers import ChatResponseSerializer, ChatSerializer, first_message
+from apps.ia.services import answer_chat
 
-UNAVAILABLE = "El asistente no está disponible por ahora. Intenta de nuevo más tarde."
+EXAMPLES = [
+    OpenApiExample(
+        "question",
+        request_only=True,
+        value={
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "¿Cuáles son los requisitos para la maestría en "
+                    "Inteligencia Artificial?",
+                }
+            ]
+        },
+    ),
+    OpenApiExample(
+        "faq",
+        response_only=True,
+        status_codes=["200"],
+        value={
+            "respuesta": "Puedo ayudarte con programas, requisitos, fechas, modalidad, costos "
+            "y el proceso de admisión al posgrado de la FISI-UNMSM. Déjanos tus datos en el "
+            "formulario Quiero información y te contactamos.",
+            "fuente": "faq",
+        },
+    ),
+]
 
 
 class ChatView(APIView):
@@ -23,10 +50,21 @@ class ChatView(APIView):
         operation_id="answerAdmissionQuestion",
         tags=["admission-assistant"],
         summary="Answer a public admission question",
+        description=(
+            "Anonymous. At most 10 requests/minute and 60/hour per visitor. The final message "
+            "must be from the visitor. Answers come from Gemini when it is enabled and approved, "
+            "otherwise from the FAQ. No conversation is stored."
+        ),
         auth=[],
         request=ChatSerializer,
         responses={200: ChatResponseSerializer, **error_responses(400, 429, 503)},
+        examples=EXAMPLES,
     )
     def post(self, request):
-        # Temporary stub until US1 (T025–T027) wires the answer service.
-        raise ServiceUnavailable(UNAVAILABLE)
+        serializer = ChatSerializer(data=request.data)
+        if not serializer.is_valid():
+            raise ValidationError(first_message(serializer.errors))
+        answer = answer_chat(serializer.validated_data["messages"])
+        body = ChatResponseSerializer({"respuesta": answer.respuesta, "fuente": answer.fuente})
+        # Answers depend on the conversation and on live facts: never cache them.
+        return Response(body.data, headers={"Cache-Control": "no-store"})

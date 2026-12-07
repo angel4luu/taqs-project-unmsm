@@ -42,7 +42,8 @@ def test_seed_creates_the_current_cycle():
 def test_director_group_can_manage_but_not_delete_the_catalog():
     director = Group.objects.get(name="Director")
 
-    assert set(director.permissions.values_list("codename", flat=True)) == {
+    catalog = director.permissions.filter(content_type__app_label="catalog")
+    assert set(catalog.values_list("codename", flat=True)) == {
         f"{action}_{model}"
         for action in ("add", "change", "view")
         for model in ("program", "admissioncycle")
