@@ -92,3 +92,48 @@ def first_message(errors) -> str:
     elif errors:
         return str(errors)
     return ""
+
+
+# --- Feature 002: predictions and model card (Spanish field names, ADR-0013) ---
+# Schema-only: the views return the dictionaries built by `apps.ia.predictions` and the stored
+# model card unchanged; these serializers document their shape for the OpenAPI contract.
+
+LEVELS = ["alta", "media", "baja", "postuló", "cerrado"]
+
+
+class FactorSerializer(serializers.Serializer):
+    factor = serializers.CharField()
+    efecto = serializers.ChoiceField(choices=["sube", "baja"])
+    peso = serializers.FloatField(help_text="Contribución, 2 decimales")
+
+
+class PredictionSerializer(serializers.Serializer):
+    probabilidad = serializers.FloatField(min_value=0, max_value=1, help_text="3 decimales")
+    nivel = serializers.ChoiceField(choices=LEVELS)
+    provisional = serializers.BooleanField(
+        required=False, help_text="Solo interesados abiertos: true si tiene menos de 14 días."
+    )
+    factores = FactorSerializer(many=True, max_length=4)
+
+
+class LevelCountsSerializer(serializers.Serializer):
+    alta = serializers.IntegerField(min_value=0)
+    media = serializers.IntegerField(min_value=0)
+    baja = serializers.IntegerField(min_value=0)
+
+
+class ForecastSerializer(serializers.Serializer):
+    interesados = serializers.IntegerField(min_value=0)
+    postulantes_actuales = serializers.IntegerField(min_value=0)
+    abiertos = serializers.IntegerField(min_value=0)
+    postulantes_esperados_de_abiertos = serializers.FloatField(help_text="1 decimal")
+    postulantes_proyectados = serializers.IntegerField(min_value=0)
+    conversion_proyectada = serializers.FloatField(help_text="Porcentaje, 1 decimal")
+    abiertos_por_nivel = LevelCountsSerializer()
+
+
+class PredictionsSerializer(serializers.Serializer):
+    pronostico = ForecastSerializer()
+    leads = serializers.DictField(
+        child=PredictionSerializer(), help_text="Por identificador del interesado (PG-XXXXXX)."
+    )
