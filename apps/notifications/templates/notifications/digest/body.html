@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="es"><body>
+<p>Hola, {{ display_name }}:</p>
+<p>Sin atender: {{ n_unattended }} · Seguimientos para hoy o vencidos: {{ n_follow_up }} · Sin actividad: {{ n_inactive }}</p>
+{% for section in sections %}<h2>{{ section.title }}</h2><ul>
+{% for row in section.rows %}<li>{{ row.name }} · {{ row.program }} · {{ row.stage }} · {{ row.waiting }}<br><a href="{{ row.url }}">Abrir interesado</a></li>{% endfor %}
+</ul>{% endfor %}
+<p>Este resumen se envía de lunes a sábado desde las 08:00. Abrir el portal: <a href="{{ portal_url }}">{{ portal_url }}</a></p>
+</body></html>

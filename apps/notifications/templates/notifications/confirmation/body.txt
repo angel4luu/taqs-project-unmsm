@@ -1,0 +1,14 @@
+{% autoescape off %}Hola, {{ first_name }}:
+
+Gracias por tu interés en la Unidad de Posgrado de la FISI (UNMSM). Recibimos tu solicitud de información.
+Tu código de registro es {{ public_id }}.
+{% if program_name %}Programa: {{ program_name }}
+{% if brochure_url %}Brochure: {{ brochure_url }}
+{% endif %}{% else %}Aún no elegiste un programa: un asesor te ayudará a encontrar el que mejor se ajusta a ti.
+{% endif %}Te contactaremos por {{ contact_label }} en los próximos días hábiles.
+
+¿Dudas? Escríbenos a {{ contact.email }} o por WhatsApp al {{ contact.whatsapp }} ({{ contact.hours }}).
+Tratamos tus datos según la Ley N.º 29733 para atender tu solicitud. Más información: {{ privacy_url }}
+
+Unidad de Posgrado · Facultad de Ingeniería de Sistemas e Informática · UNMSM
+{% endautoescape %}

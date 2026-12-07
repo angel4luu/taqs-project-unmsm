@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "apps.intake",
     "apps.ia",
     "apps.reporting",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [
@@ -194,6 +195,33 @@ TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
 TURNSTILE_VERIFIER = env("TURNSTILE_VERIFIER", default="apps.intake.turnstile.verify")
 DEMO_DATA_ALLOWED = env.bool("DEMO_DATA_ALLOWED", default=False)
 DEMO_USER_PASSWORD = env("DEMO_USER_PASSWORD", default="")
+
+# Outbound notifications (feature 003). The local and test settings override the backend.
+vars().update(env.email_url("EMAIL_URL", default="consolemail://"))
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=5)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Posgrado FISI <admision@posgrado.demo>")
+NOTIFICATIONS_REPLY_TO = env("NOTIFICATIONS_REPLY_TO", default="admision@posgrado.demo")
+EMAIL_ALLOWED_RECIPIENTS = env.list("EMAIL_ALLOWED_RECIPIENTS", default=[])
+NOTIFICATIONS_UNDELIVERABLE_DOMAINS = env.list(
+    "NOTIFICATIONS_UNDELIVERABLE_DOMAINS",
+    default=[
+        "example.com",
+        "example.net",
+        "example.org",
+        ".invalid",
+        ".test",
+        ".example",
+        ".localhost",
+    ],
+)
+PORTAL_BASE_URL = env("PORTAL_BASE_URL", default="http://localhost:3000").rstrip("/")
+UPG_CONTACT_EMAIL = env("UPG_CONTACT_EMAIL", default="admision@posgrado.demo")
+UPG_CONTACT_WHATSAPP = env("UPG_CONTACT_WHATSAPP", default="+51 999 999 999")
+UPG_CONTACT_HOURS = env("UPG_CONTACT_HOURS", default="lunes a viernes de 9:00 a 17:00")
+DIGEST_UNATTENDED_HOURS = env.int("DIGEST_UNATTENDED_HOURS", default=48)
+DIGEST_INACTIVE_DAYS = env.int("DIGEST_INACTIVE_DAYS", default=3)
+DIGEST_SEND_AFTER = env("DIGEST_SEND_AFTER", default="08:00")
+DIGEST_WEEKDAYS = env("DIGEST_WEEKDAYS", default="0-5")
 
 # Admission assistant (feature 006, ADR-0012). Gemini stays off unless BOTH flags are true:
 # ENABLED is the technical switch, APPROVED records the paid-project and privacy gate.

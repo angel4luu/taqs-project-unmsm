@@ -1,0 +1,1 @@
+Seguimiento del día {{ date_label }}: {{ total }} interesado(s) por atender
