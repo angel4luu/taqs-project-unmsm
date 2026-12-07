@@ -103,7 +103,7 @@ The Django project layout is defined in the first feature's plan.
 |---|---|---|
 | Architecture baseline, ADRs 0001–0011, constitution v1.1.0 | ✅ Written (constitution amendment needs 2 approvals in the PR) | `docs/`, `.specify/memory/constitution.md` |
 | **001 Frontend integration API**: spec, plan, contract, tasks | ✅ Ready to implement. Contract approved by the frontend team (2026-11-30). `/speckit-analyze` has no critical or high findings | [`specs/001-frontend-integration-api/`](specs/001-frontend-integration-api/) |
-| 001 code | ⏳ Not started: 81 tasks in [`tasks.md`](specs/001-frontend-integration-api/tasks.md) | branch `001-frontend-integration-api` |
+| 001 code | ✅ Implemented: T001–T081 in [`tasks.md`](specs/001-frontend-integration-api/tasks.md). ⏳ Pending: T079 frontend browser check (quickstart §4) | branch `001-frontend-integration-api` |
 
 ## Pending scopes
 
@@ -251,9 +251,38 @@ Without any assistant, work through `tasks.md` by hand in the same order and tic
 
 ## Getting started
 
-No application code yet. The setup, run and test commands are in
-[`specs/001-frontend-integration-api/quickstart.md`](specs/001-frontend-integration-api/quickstart.md),
-and will be copied here by task T080.
+You need Docker + Docker Compose. [uv](https://docs.astral.sh/uv/) and Python 3.12 are only
+needed to run outside Docker.
+
+```bash
+# Setup and run (web :8000, db postgres:16, mailpit :8025)
+cp .env.example .env                 # local-only values, never commit .env
+docker compose up --build -d
+docker compose exec web python manage.py seed_demo_data      # demo users and ~60 leads
+docker compose exec web python manage.py createsuperuser     # for /gestion/
+docker compose restart web           # after pulling or editing code: gunicorn does not reload
+
+# Quality gates (same as CI)
+docker compose exec web uv run ruff check .
+docker compose exec web uv run ruff format --check .
+docker compose exec web uv run pytest --cov=apps
+docker compose exec web uv run coverage report --fail-under=80   --include="apps/*" --omit="*/migrations/*,*/tests/*"
+docker compose exec web uv run python manage.py makemigrations --check --dry-run
+docker compose exec web uv run python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yaml
+docker compose exec -e DJANGO_SETTINGS_MODULE=config.settings.production   -e DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')"   web uv run python manage.py check --deploy
+```
+
+- API docs (Swagger UI): http://localhost:8000/api/docs/. Admin: http://localhost:8000/gestion/.
+  Mailpit: http://localhost:8025.
+- Demo sign-in: `personal@posgrado.demo` or `director@posgrado.demo`, with the
+  `DEMO_USER_PASSWORD` from your `.env`.
+- Tests run against PostgreSQL in Docker, never SQLite.
+- The frontend points `NEXT_PUBLIC_API_URL` at `http://localhost:8000`, and Turnstile uses the
+  Cloudflare test keys locally.
+
+The API scenarios (S1–S5), the end-to-end check with the frontend and the latest validation
+log are in
+[`specs/001-frontend-integration-api/quickstart.md`](specs/001-frontend-integration-api/quickstart.md).
 
 ## Team: Group 9
 

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Same start command locally and on Render, which has no pre-deploy step on the free plan (R16).
+set -e
+
+python manage.py migrate --noinput
+python manage.py createcachetable
+exec gunicorn config.wsgi --bind "0.0.0.0:${PORT:-8000}" --workers 2

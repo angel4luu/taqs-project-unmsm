@@ -1,0 +1,187 @@
+"""Settings shared by every environment. Values come from environment variables (12-factor)."""
+
+from datetime import timedelta
+from pathlib import Path
+
+import environ
+
+BASE_DIR = Path(__file__).resolve().parents[2]
+
+env = environ.Env()
+# Convenience for runs outside Docker. Real environment variables take precedence.
+if (BASE_DIR / ".env").is_file():
+    env.read_env(BASE_DIR / ".env")
+
+SECRET_KEY = env("DJANGO_SECRET_KEY")
+DEBUG = env.bool("DJANGO_DEBUG", default=False)
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "drf_spectacular",
+    "corsheaders",
+    "apps.core",
+    "apps.accounts",
+    "apps.catalog",
+    "apps.leads",
+    "apps.intake",
+]
+
+MIDDLEWARE = [
+    # First, so that every response and log line carries the request ID.
+    "apps.core.middleware.RequestIDMiddleware",
+    "apps.core.logging.AccessLogMiddleware",
+    "django.middleware.security.SecurityMiddleware",
+    # Before anything that can answer by itself, so those responses carry CORS headers too.
+    "corsheaders.middleware.CorsMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "apps.core.middleware.BodySizeLimitMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+DATABASES = {"default": env.db("DATABASE_URL")}
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# The throttles are backed by the database cache (`manage.py createcachetable`).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "cache_table",
+    }
+}
+
+AUTH_USER_MODEL = "accounts.User"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+LANGUAGE_CODE = "es-pe"
+TIME_ZONE = "America/Lima"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+# Request body limit (R13).
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10240
+
+REST_FRAMEWORK = {
+    "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["apps.core.permissions.IsStaffRole"],
+    # The backend renders no HTML of its own, so there is no browsable API.
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Trusted proxies in front of the app, used to find the client IP when throttling.
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=1),
+    "DEFAULT_THROTTLE_RATES": {
+        # Public registration, per client IP (FR-004).
+        "registration_burst": env("THROTTLE_REGISTRATION_BURST", default="3/min"),
+        "registration_sustained": env("THROTTLE_REGISTRATION_SUSTAINED", default="10/hour"),
+        # Signed-in users, per account.
+        "registration_staff": env("THROTTLE_REGISTRATION_STAFF", default="120/min"),
+        # Staff sign-in: per client IP and per account (FR-012).
+        "login": env("THROTTLE_LOGIN", default="5/min"),
+        "login_account": env("THROTTLE_LOGIN_ACCOUNT", default="10/hour"),
+    },
+}
+
+# One access token per shift, with no refresh, rotation or blacklist (ADR-0010).
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(hours=8),
+    "USER_ID_FIELD": "id",
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "UPDATE_LAST_LOGIN": True,
+}
+
+# Only the API is called cross-origin, with bearer tokens and never cookies (R14).
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
+CORS_ALLOWED_ORIGIN_REGEXES = env.list("CORS_ALLOWED_ORIGIN_REGEXES", default=[])
+CORS_ALLOW_METHODS = ["GET", "POST", "PATCH", "OPTIONS"]
+CORS_ALLOW_CREDENTIALS = False
+CORS_URLS_REGEX = r"^/api/.*$"
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Posgrado FISI Admissions CRM API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    # The bearer security scheme is declared in apps/core/schema.py.
+    "ENUM_NAME_OVERRIDES": {
+        "Stage": "apps.leads.domain.Stage.choices",
+        "Channel": "apps.leads.domain.Channel.choices",
+        "ContactMethod": "apps.leads.domain.ContactMethod.choices",
+        "NoteKind": "apps.leads.domain.NoteKind.choices",
+        "LossReason": "apps.leads.domain.LossReason.choices",
+    },
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "config.schema.add_shared_components",
+    ],
+}
+
+# JSON logs on stdout. Request bodies and personal data are never logged (R15).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"request_id": {"()": "apps.core.logging.RequestIDFilter"}},
+    "formatters": {"json": {"()": "apps.core.logging.JsonFormatter"}},
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "filters": ["request_id"],
+            "formatter": "json",
+        }
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+    # Replace Django's default handlers (including e-mails to admins).
+    "loggers": {"django": {"handlers": [], "level": "INFO", "propagate": True}},
+}
+
+# Project settings
+# `core` imports no other app, so its permission reaches the role rules through this path.
+STAFF_ROLE_RESOLVER = "apps.accounts.services.role_for"
+CONSENT_TEXT_VERSION = env("CONSENT_TEXT_VERSION", default="v1-2026-11")
+PLACEHOLDER_EMAIL_DOMAIN = env("PLACEHOLDER_EMAIL_DOMAIN", default="sin-correo.local")
+TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
+TURNSTILE_VERIFIER = env("TURNSTILE_VERIFIER", default="apps.intake.turnstile.verify")
+DEMO_DATA_ALLOWED = env.bool("DEMO_DATA_ALLOWED", default=False)
+DEMO_USER_PASSWORD = env("DEMO_USER_PASSWORD", default="")

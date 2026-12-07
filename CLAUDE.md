@@ -121,5 +121,26 @@ exact contract is in `specs/001-frontend-integration-api/frontend-alignment.md` 
 
 ## Commands
 
-No code exists yet. The first feature's `plan.md` / `quickstart.md` defines the setup, run,
-test and lint commands. Update this section once they exist.
+```bash
+# Setup and run (web :8000, db postgres:16, mailpit :8025)
+cp .env.example .env                 # local-only values, never commit .env
+docker compose up --build -d
+docker compose exec web python manage.py seed_demo_data      # demo users and ~60 leads
+docker compose exec web python manage.py createsuperuser     # for /gestion/
+docker compose restart web           # after pulling or editing code: gunicorn does not reload
+
+# Quality gates (same as CI)
+docker compose exec web uv run ruff check .
+docker compose exec web uv run ruff format --check .
+docker compose exec web uv run pytest --cov=apps
+docker compose exec web uv run coverage report --fail-under=80   --include="apps/*" --omit="*/migrations/*,*/tests/*"
+docker compose exec web uv run python manage.py makemigrations --check --dry-run
+docker compose exec web uv run python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yaml
+docker compose exec -e DJANGO_SETTINGS_MODULE=config.settings.production   -e DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')"   web uv run python manage.py check --deploy
+```
+
+- Swagger UI: http://localhost:8000/api/docs/. Health: `/health/live`, `/health/ready`.
+- Tests always run on the Compose PostgreSQL (`--ds=config.settings.test` is forced in
+  `pyproject.toml`). One file: `docker compose exec web uv run pytest path/to/test_x.py`.
+- `@pytest.mark.slow` marks wall-clock budget tests. They only warn when `CI` is set.
+- API scenarios S1–S5 and the end-to-end check with the frontend: `specs/001-frontend-integration-api/quickstart.md`.

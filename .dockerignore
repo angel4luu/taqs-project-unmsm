@@ -1,0 +1,22 @@
+# Keep secrets and local artifacts out of the image
+.env
+.env.*
+!.env.example
+*.pem
+*-credentials.json
+service-account*.json
+
+.git
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+staticfiles
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+.claude
+.specify
+.vscode
+.idea
