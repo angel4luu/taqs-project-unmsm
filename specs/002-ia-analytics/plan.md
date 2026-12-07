@@ -113,7 +113,8 @@ apps/
     selectors.py                    # + active_model()   (no lead imports)
     services.py                     # + publish_model()  (no lead imports)
     admin.py                        # + read-only ModelVersion admin
-    api/serializers.py, views.py, urls.py      # + predictions/, model/
+    api/serializers.py, urls.py                # + predictions/, model/ routes
+    api/analytics_views.py                     # PredictionsView, ModelCardView (chat stays in views.py)
     management/commands/train_model.py         # --dry-run
     migrations/0003_modelversion.py            # + Director view_modelversion
     tests/
