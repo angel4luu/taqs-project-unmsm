@@ -109,3 +109,22 @@ recipient addresses or secrets were used.
 | Q3 digest | `--dry-run --digest-now` reported 1 recipient without sending. `--digest-now` sent one digest with 2 unattended, 7 due/overdue and 32 inactive leads (41 total). A second run reported 1 already sent today and sent nothing. A normal run before 08:00 Lima reported `no corresponde ahora`. |
 | Q4 allow-list | With `EMAIL_ALLOWED_RECIPIENTS=@posgrado.demo`, a public registration returned 201 and was logged as captured. `confirmation_sent_at` was set; Mailpit stayed at 2 messages before and after that check. |
 | Q5 privacy | The full delivery-path privacy test checked command output and DEBUG logs for prospect and staff names and addresses; none appeared. Observed local JSON logs contained reference or internal IDs, counts and exception class only. |
+
+## Validation log — 2026-12-07, real email with the frontend
+
+Backend run locally against PostgreSQL 16 with a Gmail SMTP account in `EMAIL_URL` (app password,
+revoked afterwards) and `EMAIL_ALLOWED_RECIPIENTS` set to one team mailbox. The frontend
+(`posgrado-fisi-crm`) ran locally in API mode with a fake Turnstile verifier. Demo data seeded
+and backdated; the Personal UPG user's email set to the team mailbox.
+
+| Check | Observed result |
+|---|---|
+| Q1 confirmation | Registration through the frontend form returned 201 in about 2 s. The confirmation arrived in the team inbox (not spam) with program, contact block and privacy link; no brochure line, as the catalog has no brochure URLs. |
+| Q2/Q3 scheduler | First `run_scheduled_jobs --digest-now`: 1 pending confirmation counted as without a valid address (a seeded `@example.com` lead), 0 failed; 1 digest sent. Second run: `1 ya enviado hoy`, exit 0. |
+| Q3 digest | "Seguimiento del día lunes 7 de diciembre: 41 interesado(s) por atender" (2 unattended, 7 follow-ups, 32 inactive). A link opened in a signed-in portal tab showed the right lead. |
+| Q4 allow-list | Only the allow-listed mailbox received mail. |
+
+Findings: the portal keeps its session per tab, so a digest link opened from the mail client asks
+to sign in, and after sign-in it lands on `/portal/` instead of the lead (frontend). The seed could
+set an overdue follow-up date before a fresh lead's creation date, and the follow-up line read
+"En seguimiento · seguimiento: …"; both fixed in this feature.
