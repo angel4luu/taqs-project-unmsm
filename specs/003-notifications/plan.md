@@ -13,7 +13,9 @@ A new `apps/notifications` app sends two emails through one adapter on Django's 
 (ADR-0005). The **confirmation** goes to web registrants: `register_lead()` sends a `lead_registered`
 signal, the `notifications` receiver schedules `send_confirmation` with `transaction.on_commit`,
 and the send runs synchronously with a 5-second timeout, under a row lock, setting
-`Lead.confirmation_sent_at` once. The **daily digest** goes to "Personal UPG": open leads that are
+`Lead.confirmation_sent_at` once. `Lead.confirmation_requested_at` tracks the latest unsent web
+registration for retry eligibility, including re-registrations. The **daily digest** goes to
+"Personal UPG": open leads that are
 unattended (> 48 h in `new`), due or overdue for follow-up, or inactive (> 3 days), one section per
 rule, at most once per recipient per Lima day thanks to a small `DigestDelivery` table. One command,
 `run_scheduled_jobs`, retries failed confirmations on every run and sends the digest when due, for
@@ -28,8 +30,9 @@ emailing anyone but the team. `seed_demo_data` gains realistic past dates so the
 **Primary Dependencies**: Django REST Framework, drf-spectacular, django-environ (existing). **No new
 dependency**: Django's email framework and templates.
 
-**Storage**: PostgreSQL 16. New table `notifications_digestdelivery`; existing
-`Lead.confirmation_sent_at` used for the first time ([data-model.md](data-model.md)).
+**Storage**: PostgreSQL 16. New table `notifications_digestdelivery`; new nullable
+`Lead.confirmation_requested_at` and existing `Lead.confirmation_sent_at`
+([data-model.md](data-model.md)).
 
 **Testing**: pytest + pytest-django + factory_boy on PostgreSQL; Django's locmem email backend; a
 test backend that raises to simulate outages; services take an explicit `now` so time rules are
@@ -44,8 +47,9 @@ only, provider chosen in 005).
 timeout (FR-004, SC-005); a scheduler run with 1,000 open leads under 10 s.
 
 **Constraints**: no Celery, Redis or broker (ADR-0005); `leads` must not import `notifications`
-(overview §6); no personal data in logs (constitution IV); at most one confirmation per lead and one
-digest per recipient per day under overlapping runs (SC-004).
+(overview §6); no personal data in logs (constitution IV); at most one recorded confirmation per
+lead and one digest per recipient per day under overlapping runs (SC-004). SMTP acceptance and
+database commit are not atomic, so a process crash in that interval can duplicate either email.
 
 **Scale/Scope**: under 20 confirmations a day, 1–3 digest recipients, about 1,000 open leads per
 cycle.
@@ -61,7 +65,7 @@ R1–R13.
 |---|---|---|
 | I. API-first; OpenAPI is the contract | No endpoint added or changed; the registration response is identical with or without email (FR-004). The OpenAPI schema is unchanged. | Pass |
 | I. Shared services; admin limited | Sending, retrying and digest selection are `notifications` services and selectors, called by the signal receiver and the command. Admin shows `DigestDelivery` read-only to superusers at most. | Pass |
-| II. Traceability, append-only history | Only `Lead.confirmation_sent_at` is written on leads, through a field-limited update. The demo backdating service moves timestamps only on leads created in the same seed run (< 1 hour old, `DEMO_DATA_ALLOWED`), as 002 did for historical inserts ([R13](research.md#r13-demo-data-for-the-digest-and-the-002-page)). | Pass |
+| II. Traceability, append-only history | `register_lead()` writes only `Lead.confirmation_requested_at` for an unsent web confirmation; the notifications service writes only `Lead.confirmation_sent_at` on successful handling. The demo backdating service moves timestamps only on leads created in the same seed run (< 1 hour old, `DEMO_DATA_ALLOWED`), as 002 did for historical inserts ([R13](research.md#r13-demo-data-for-the-digest-and-the-002-page)). | Pass |
 | III. Test-first for domain rules; PostgreSQL; ≥ 80 % | Tests first for: who gets a confirmation, once-only under concurrency, retry window, digest sections and priority, recipients, once-per-day, missed days, allow-list, undeliverable domains, log privacy. No endpoint, so no new contract test; the registration contract tests stay green. | Pass |
 | IV. Personal data and least privilege | Logs carry lead public IDs, user IDs, template names and error classes only ([R12](research.md#r12-logging-without-personal-data)); a test scans a full run's logs. Staff digests contain names, which both staff roles may see. Allow-list on staging stops mail to strangers. Secrets (provider credentials) via `EMAIL_URL` env. | Pass |
 | IV. Public endpoints | None added. | Pass |
@@ -106,7 +110,7 @@ apps/
     email.py                       # send_email(template, to, context, *, ref) → SENT | CAPTURED | UNDELIVERABLE; allow-list, undeliverable domains
     services.py                    # send_confirmation(lead_id, source, now), retry_confirmations(now, dry_run), send_digests(now, force, dry_run)
     selectors.py                   # confirmation_candidates(now), digest_leads(now), digest_recipients(leads)
-    receivers.py                   # on lead_registered → transaction.on_commit(send_confirmation)
+    receivers.py                   # on lead_registered → guarded on_commit(send_confirmation)
     admin.py                       # read-only DigestDelivery (superusers)
     templates/notifications/
       confirmation/subject.txt, body.txt, body.html
@@ -119,7 +123,9 @@ apps/
       test_templates.py
   leads/
     signals.py                     # lead_registered
-    services.py                    # register_lead sends lead_registered; + backdate_lead (demo only)
+    models.py                      # + confirmation_requested_at
+    migrations/0003_lead_confirmation_requested_at.py
+    services.py                    # register_lead records request time and sends signal; + backdate_lead (demo only)
     management/commands/seed_demo_data.py   # spread leads over the past 3 weeks (R13)
     tests/test_signals.py, test_backdate_lead.py, test_seed_demo_data.py (updated)
 config/
@@ -132,9 +138,10 @@ CLAUDE.md                          # run_scheduled_jobs command
 ```
 
 **Structure Decision**: The existing modular monolith, with the `notifications` app the overview
-already reserves. Lead writes stay in `leads` (`register_lead` signals; `backdate_lead` for demo
-data). `notifications` only reads leads, except setting `confirmation_sent_at` through a single-field
-update, which domain-model §6 assigns to the confirmation step.
+already reserves. Lead registration and request-time writes stay in `leads` (`register_lead`
+signals; `backdate_lead` for demo data). `notifications` only reads leads, except setting
+`confirmation_sent_at` through a field-limited update, which domain-model §6 assigns to the
+confirmation step.
 
 ## Phase outline for `/speckit-tasks`
 

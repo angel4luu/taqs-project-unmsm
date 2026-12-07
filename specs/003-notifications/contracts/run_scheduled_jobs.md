@@ -18,8 +18,9 @@ Cron (declared in 005's `render.yaml`): `*/15 * * * *` (UTC), same image as the 
 
 ## Behaviour per run
 
-1. **Confirmations**: candidates are leads with `created_via = web_form`,
-   `confirmation_sent_at` null, created between 24 hours and 2 minutes ago. Each goes through
+1. **Confirmations**: candidates are leads with `confirmation_requested_at` between 24 hours and
+   2 minutes ago and `confirmation_sent_at` null. A qualifying web re-registration refreshes the
+   request time even when the lead was created earlier or first added by staff. Each goes through
    `send_confirmation` (lock, deliverability check, send or capture, set `confirmation_sent_at`).
    Undeliverable addresses are skipped and counted.
 2. **Digest** (if due or `--digest-now`): per recipient with at least one lead, send at most once per

@@ -1,7 +1,7 @@
 # Data Model: Email Notifications (003)
 
-One new table. Everything else is read from feature 001's models. See [research.md](research.md)
-for the reasons.
+One new table and one nullable field on the existing lead. See [research.md](research.md) for the
+reasons.
 
 ## 1. New: `notifications.DigestDelivery`
 
@@ -24,17 +24,25 @@ Marks that a staff member's daily digest for a given Lima date was sent (R10).
 State per row: **pending** (`sent_at` null) → **sent** (`sent_at` set). There is no failed state; a
 failure leaves the row pending and is logged (R12).
 
-## 2. Existing fields used (feature 001, unchanged)
+## 2. Lead confirmation request field and existing fields
+
+Add `Lead.confirmation_requested_at` (`DateTimeField(null=True, blank=True)`) in a reversible
+`apps/leads/migrations/0003_lead_confirmation_requested_at.py` migration. Existing rows remain
+null. `register_lead()` sets it for a new web lead and refreshes it when an unconfirmed lead is
+re-registered through the web form, inside the registration transaction. Staff, import and
+synthetic registrations do not set it. A web re-registration after confirmation does not refresh
+it or send again. This field is not added to the API response.
 
 | Model.field | Used for |
 |---|---|
 | `Lead.confirmation_sent_at` | set once when the confirmation is sent or captured (R3, R5); null means pending |
-| `Lead.created_via` | retry only `web_form` leads; never `staff`, `import`, `synthetic` (R4) |
-| `Lead.created_at` | 24-hour retry window; "sin atender" age |
+| `Lead.confirmation_requested_at` | latest unsent web registration; 24-hour retry window (R4) |
+| `Lead.created_via` | exclude synthetic or imported demo records from confirmation (R4) |
+| `Lead.created_at` | "sin atender" age |
 | `Lead.stage` | open leads only; `new` for "sin atender" |
 | `Lead.follow_up_at` | "seguimientos para hoy o vencidos" (Lima date ≤ today) |
 | `Lead.last_activity_at` | "sin actividad" (older than 3 days) |
-| `Lead.assigned_to` | digest recipient when active with an email (R9) |
+| `Lead.assigned_to` | digest recipient only when active, in "Personal UPG", outside "Director", and with an email (R9) |
 | `Lead.public_id` | reference code in the confirmation, portal link, and the only lead identifier in logs |
 | `Lead.program` (`name`, `brochure_url`) | confirmation content; null means orientation |
 | `Lead.preferred_contact` | confirmation content |

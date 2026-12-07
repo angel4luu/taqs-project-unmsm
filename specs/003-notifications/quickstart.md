@@ -10,6 +10,8 @@ Runs on Docker Compose (`web`, `db`, `mailpit`). Mailpit's inbox is at http://lo
 cp .env.example .env            # local values only; EMAIL_URL points at mailpit
 docker compose up --build -d
 docker compose exec web python manage.py seed_demo_data     # demo users and ~60 leads, backdated (R13)
+# The seeded catalog has no brochure URLs. Set a demo link to exercise Q1's brochure branch.
+docker compose exec web python manage.py shell -c "from apps.catalog.models import Program; Program.objects.filter(code='mia').update(brochure_url='https://example.org/mia-brochure.pdf')"
 ```
 
 Expected: seeding sends **no** email (demo addresses are `@example.com`, undeliverable by design).
@@ -27,12 +29,13 @@ curl -s -X POST localhost:8000/api/v1/registrations/ -H 'Content-Type: applicati
 ```
 
 Expected: `201` with `PG-…`. Mailpit shows one message to `maria.prueba@correo.pe` within seconds,
-subject `Recibimos tu solicitud · Posgrado FISI (PG-…)`, with the program, brochure link, contact
+subject `Recibimos tu solicitud · Posgrado FISI (PG-…)`, with the program, demo brochure link, contact
 block and privacy link; HTML and text parts. The lead's `confirmation_sent_at` is set. Registering
 again with the same data sends nothing more.
 
-Variants: `"program":"orientacion"` → orientation text, no brochure; staff quick-add (with a staff
-token) → no email.
+Variants: clear `mia.brochure_url` to check the email omits the brochure line;
+`"program":"orientacion"` → orientation text, no brochure; staff quick-add (with a staff token)
+→ no email.
 
 ## Q2. Failure and retry (US1)
 
@@ -68,6 +71,11 @@ Without `--digest-now`, on Sunday or before 08:00 Lima time, the command reports
 Set `EMAIL_ALLOWED_RECIPIENTS=@posgrado.demo` in `.env`, `docker compose up -d web`, then register
 a new prospect as in Q1.
 
+For staging in feature 005, configure the chosen provider in `EMAIL_URL` and a non-empty
+`EMAIL_ALLOWED_RECIPIENTS` before enabling real delivery. The default empty allow-list is suitable
+only for local Mailpit testing or a future production configuration that deliberately allows all
+recipients.
+
 Expected: no message in Mailpit for the prospect; the log shows `email captured` with the lead's
 public ID; `confirmation_sent_at` is set and the next run does not retry it. The digest (Q3, on a
 new day or after clearing today's `DigestDelivery` rows) still reaches `personal@posgrado.demo`.
@@ -85,3 +93,19 @@ Expected: `clean`.
 
 The commands in `CLAUDE.md` (ruff, format, pytest with coverage, migrations check, spectacular,
 `check --deploy`).
+
+## Validation log — 2026-12-07
+
+The Docker web image could not be rebuilt because PyPI DNS failed while fetching the locked
+`psycopg-binary` wheel. The checks below used the repository's existing `.venv` against the same
+Compose PostgreSQL 16 and Mailpit containers, with a local fake Turnstile verifier. No real
+recipient addresses or secrets were used.
+
+| Check | Observed result |
+|---|---|
+| Setup | Migrations applied; 62 demo leads seeded; Mailpit had 0 messages after seeding. |
+| Q1 confirmation | Public registration returned 201 in 119 ms and reached Mailpit once. With a demo brochure URL set on `mia`, a second registration returned 201 in 88 ms; Mailpit's text and HTML parts both contained the brochure URL and privacy link. Re-registration sent no duplicate in the PostgreSQL tests. |
+| Q2 outage and retry | With Mailpit stopped, registration returned 201 in 80 ms, logged only the lead reference and `ConnectionRefusedError`, and left confirmation pending. After Mailpit restarted and the 2-minute floor elapsed, `run_scheduled_jobs` reported 45 pending, 1 sent, 44 invalid demo addresses, 0 failed. The retry appeared once in Mailpit. Restarting Mailpit clears its in-memory inbox, so counts before and after restart are separate. |
+| Q3 digest | `--dry-run --digest-now` reported 1 recipient without sending. `--digest-now` sent one digest with 2 unattended, 7 due/overdue and 32 inactive leads (41 total). A second run reported 1 already sent today and sent nothing. A normal run before 08:00 Lima reported `no corresponde ahora`. |
+| Q4 allow-list | With `EMAIL_ALLOWED_RECIPIENTS=@posgrado.demo`, a public registration returned 201 and was logged as captured. `confirmation_sent_at` was set; Mailpit stayed at 2 messages before and after that check. |
+| Q5 privacy | The full delivery-path privacy test checked command output and DEBUG logs for prospect and staff names and addresses; none appeared. Observed local JSON logs contained reference or internal IDs, counts and exception class only. |

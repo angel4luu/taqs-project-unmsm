@@ -8,8 +8,10 @@ domain-model §6 (follow-up rules).
 
 - **Decision**: `apps/leads/signals.py` defines one signal, `lead_registered(lead, created,
   source)`, sent by `register_lead()` inside its transaction. `apps/notifications` connects a
-  receiver in `AppConfig.ready()`. The receiver only calls
-  `transaction.on_commit(lambda: send_confirmation(lead.pk, source))`. The rules (web form only,
+  receiver in `AppConfig.ready()`. The receiver registers an `on_commit` callback that calls
+  `send_confirmation(lead.pk, source)` inside a broad exception boundary; unexpected exceptions
+  are logged by class and lead reference only, without a traceback or exception message. The
+  rules (web form only,
   not already sent, deliverable address) live in `notifications.services.send_confirmation`,
   not in the receiver.
 - **Rationale**: overview §6 says `leads` must not import `notifications` and must use "Django
@@ -26,8 +28,10 @@ domain-model §6 (follow-up rules).
 
 - **Decision**: the confirmation is sent synchronously in `on_commit` with `EMAIL_TIMEOUT = 5`
   seconds. Any exception is caught, logged with the lead's `public_id` and the exception type,
-  and the registration response is unchanged. The scheduled job retries leads created through the
-  web form in the last 24 hours, at least 2 minutes old, with `confirmation_sent_at` empty.
+  and the registration response is unchanged. The scheduled job retries leads with a qualifying
+  web registration in the last 24 hours, at least 2 minutes after `confirmation_requested_at`, with
+  `confirmation_sent_at` empty. `register_lead()` refreshes `confirmation_requested_at` on each
+  qualifying web registration while confirmation is still unsent.
 - **Rationale**: ADR-0005 decided exactly this. The 2-minute floor keeps the job away from a
   registration whose `on_commit` send is still in progress.
 - **Alternatives considered**: a queue table with a worker (a broker in disguise, ADR-0005 rejects
@@ -45,12 +49,17 @@ domain-model §6 (follow-up rules).
   never overwrites a concurrent stage change.
 - **Alternatives considered**: a conditional `UPDATE … WHERE confirmation_sent_at IS NULL` before
   sending ("claim then send") marks a lead as sent even when the send then fails.
+- SMTP acceptance and the database commit cannot be atomic. A process crash between them may
+  cause a duplicate on retry; SC-004 guarantees deduplication only after the send is recorded.
 
 ## R4. Who gets a confirmation
 
 - **Decision**: a confirmation is attempted when the registration's source is the web form
   (`ConsentSource.WEB_FORM`), the lead has no `confirmation_sent_at`, and the prospect's address
-  is deliverable. The retry job only looks at leads with `created_via = web_form`.
+  is deliverable. `Lead.confirmation_requested_at` is set on initial web registration and refreshed
+  on a web re-registration while unsent. The retry job uses this timestamp, not `created_via` or
+  the lead's original creation date. Staff and import events do not set the timestamp; a later web
+  registration of a staff-created lead does.
 - An address is **undeliverable** when its domain is the placeholder domain
   (`PLACEHOLDER_EMAIL_DOMAIN`) or a reserved one (RFC 2606/6761: `example.com`, `example.net`,
   `example.org` and the `.invalid`, `.test`, `.example`, `.localhost` TLDs), configurable through
@@ -58,10 +67,10 @@ domain-model §6 (follow-up rules).
   never get one.
 - **Rationale**: FR-006 and the spec's demo edge case. The demo seed uses `@example.com` and the
   synthetic history uses `@example.invalid`, so seeding sends nothing. A web re-registration on a
-  lead first added by staff still gets its confirmation once (spec US1 scenario 8), but it is not
-  retried, because the retry query keys on `created_via`; acceptable for a rare case.
+  lead first added by staff gets a confirmation and the same retry window as a new web lead.
 - **Alternatives considered**: checking `created_via` only (misses the re-registration case);
-  changing the demo addresses (touches 001 tests for no gain).
+  checking `created_at` (misses re-registration of older leads); using `updated_at` (changes for
+  unrelated lead edits); changing the demo addresses (touches 001 tests for no gain).
 
 ## R5. The staging allow-list (FR-017a)
 
@@ -118,10 +127,13 @@ domain-model §6 (follow-up rules).
 
 ## R9. Digest recipients
 
-- **Decision**: a lead assigned to an active user with an email goes to that user only. Every other
-  lead (unassigned, or assignee inactive or without email) goes to every active member of
-  "Personal UPG" with an email. The Director is not a recipient (clarification Q1: A). A recipient
-  with no leads gets nothing. No recipients at all: skip and log a warning.
+- **Decision**: a lead assigned to an active member of "Personal UPG" with an email who is not
+  also in the Director group goes to that user only. Every other lead (unassigned, or assignee
+  inactive, without email, outside that group, or in the Director group) goes to every active
+  eligible member of "Personal UPG" with an email. The Director is not a recipient even when also
+  in "Personal UPG" (clarification Q1: A). A staff address that is undeliverable by the R4 rules
+  (for example `@example.com`) counts as "without email", so it never fails a run. A recipient with
+  no leads gets nothing. No recipients at all: skip and log a warning.
 - **Rationale**: FR-009 and the spec edge cases. The portal cannot assign leads yet, so today every
   "Personal UPG" member receives the full list.
 
@@ -138,6 +150,8 @@ domain-model §6 (follow-up rules).
 - **Rationale**: per-recipient state is needed for "retry only the ones who did not get it". The
   row holds no content and no address, only a user ID and a date, so it is not the email log ADR-0005
   rules out (that decision is about confirmations, which use `Lead.confirmation_sent_at`).
+- As with confirmation, a process crash after SMTP acceptance but before `sent_at` is committed
+  can cause a duplicate digest on retry. The marker prevents duplicates after a completed send.
 - **Alternatives considered**: one row per day (cannot retry a single recipient); a PostgreSQL
   advisory lock around the whole run (prevents overlap but not the per-recipient retry, so it would
   be extra, not instead).

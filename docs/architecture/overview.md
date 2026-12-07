@@ -152,6 +152,7 @@ flowchart LR
     reporting --> leads
     reporting --> catalog
     notifications --> leads
+    notifications --> accounts
     leads --> catalog
     leads --> accounts
     leads --> core
@@ -168,6 +169,8 @@ flowchart LR
 - `leads` MUST NOT import from `intake`, `reporting` or `notifications`. When `leads` needs to
   notify another app (for example "lead created, send email"), it uses Django signals or a small
   hook registered in `AppConfig.ready()`.
+- `notifications` reads `accounts` for eligible "Personal UPG" digest recipients; Director users
+  are excluded even if they also belong to that group.
 - Inside each app the layers are `models.py` → `services.py` (writes, business rules) /
   `selectors.py` (reads, queries) → `api/` (DRF views and serializers) and `admin.py`.
   **Views, serializers, admin actions and management commands call services; they never
@@ -196,6 +199,8 @@ sequenceDiagram
     API->>S: register_lead(data)
     S->>DB: BEGIN, find Prospect by email/phone (dedup)
     S->>DB: upsert Prospect (with consent fields), create Lead(stage=NEW) + StageTransition
+    S->>DB: set confirmation_requested_at for an unsent web registration
+    S->>S: emit lead_registered signal; notifications registers guarded on_commit callback
     S->>DB: COMMIT
     S-->>API: lead (new or existing)
     API-->>FE: 201 {reference, message} (same response if duplicate)
@@ -204,9 +209,9 @@ sequenceDiagram
 
 - The response is **identical for new and duplicate registrations**, so the endpoint cannot be
   used to check whether an email is registered.
-- An email failure never fails the registration. `confirmation_sent_at` stays empty, the
-  failure is logged without personal data, and the `retry-emails` job tries again for up to
-  24 hours.
+- An email failure never fails the registration. The guarded callback logs only a lead reference
+  and error class. While `confirmation_sent_at` is empty, `run_scheduled_jobs` retries for up to
+  24 hours after the latest qualifying web registration.
 
 ### 7.2 Stage change by staff (staff portal)
 
@@ -225,11 +230,12 @@ sequenceDiagram
 ### 7.3 Daily reminder digest
 
 The Render cron job `crm-scheduler` runs `manage.py run_scheduled_jobs` every 15 minutes (cron
-schedules are in UTC). Once a day, after 08:00 America/Lima (Mon–Sat), it runs
-`send_followup_reminders`. It also retries failed confirmation emails on every run. The command selects stale leads (see
-[domain-model.md §6](domain-model.md#6-follow-up-rules)) and emails each staff member a digest of
-their assigned leads. Unassigned leads go to the "Personal UPG" group. The command is idempotent
-for each day.
+schedules are in UTC). It retries pending confirmations on each run. Once a day, at or after 08:00
+America/Lima (Mon–Sat), it sends the digest and records one `DigestDelivery` marker per recipient
+and day. The command selects leads needing attention (see
+[domain-model.md §6](domain-model.md#6-follow-up-rules)). Assigned leads go to eligible "Personal
+UPG" staff; unassigned or ineligible assignments go to every eligible member. `--dry-run`
+previews counts without writes, and `--digest-now` runs today's digest outside the schedule.
 
 ## 8. Deployment view
 
