@@ -45,6 +45,12 @@ def assert_envelope(response, status, code):
             "No pudimos verificar que no eres un robot. Intenta de nuevo.",
         ),
         ("unavailable", 503, "service_unavailable", "El asistente no está disponible por ahora."),
+        (
+            "model-unavailable",
+            503,
+            "model_unavailable",
+            "El modelo de predicción aún no está disponible.",
+        ),
     ],
 )
 def test_error_row(client, kind, status, code, message):

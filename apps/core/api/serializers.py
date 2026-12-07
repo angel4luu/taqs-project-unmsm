@@ -14,6 +14,7 @@ ERROR_CODES = [
     "throttled",
     "server_error",
     "service_unavailable",
+    "model_unavailable",
 ]
 
 

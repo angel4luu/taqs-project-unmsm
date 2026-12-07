@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "apps.leads",
     "apps.intake",
     "apps.ia",
+    "apps.reporting",
 ]
 
 MIDDLEWARE = [

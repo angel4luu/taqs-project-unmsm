@@ -78,14 +78,30 @@ def test_chat_path_never_queries_lead_prospect_or_staff_tables(client, mode, req
         assert table not in sql
 
 
+# Feature 002 reads leads from these modules only (research R10). Every other `apps/ia` module,
+# including the whole assistant, must stay free of lead, intake and account imports.
+LEAD_READERS = {"predictions.py", "training.py", "train_model.py"}
+
+
 def test_ia_code_imports_no_lead_or_account_module():
     from pathlib import Path
 
     root = Path(apps.get_app_config("ia").path)
     for path in root.rglob("*.py"):
-        if "tests" in path.parts or "migrations" in path.parts:
+        if "tests" in path.parts or "migrations" in path.parts or path.name in LEAD_READERS:
             continue
         source = path.read_text()
         assert "apps.leads" not in source, path
         assert "apps.intake" not in source, path
         assert "apps.accounts" not in source, path
+
+
+def test_chat_modules_do_not_import_the_lead_readers():
+    """The chat view and the services it calls never load 002's lead-reading modules."""
+    from pathlib import Path
+
+    root = Path(apps.get_app_config("ia").path)
+    for name in ("api/views.py", "services.py", "selectors.py", "faq.py", "providers.py"):
+        source = (root / name).read_text()
+        assert "apps.ia.predictions" not in source, name
+        assert "apps.ia.training" not in source, name
