@@ -28,7 +28,10 @@ Messages name settings only, never values (no secrets in logs).
 
 - `DEMO_ENVIRONMENT = env.bool("DEMO_ENVIRONMENT", default=False)` in `base.py`;
   `.env.example` sets it to `true`.
-- `production.py`: if `RENDER_EXTERNAL_HOSTNAME` is set, append it to `ALLOWED_HOSTS`.
+- `production.py`: if `RENDER_EXTERNAL_HOSTNAME` is set, append it to `ALLOWED_HOSTS`; and
+  `SECURE_REDIRECT_EXEMPT = [r"^health/"]`, so Render's plain-HTTP health check reaches the
+  readiness view instead of getting a 301 (a redirect would count as healthy even with the
+  database down).
 
 ## Start command (`bin/start-web.sh`)
 
