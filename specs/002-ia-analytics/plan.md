@@ -104,7 +104,7 @@ apps/
     domain.py                       # + CreatedVia.SYNTHETIC
     selectors.py                    # + with_reached() (applied / admitted, corrections excluded)
     services.py                     # + insert_historical_leads(records)
-    migrations/0002_createdvia_synthetic.py
+    migrations/0002_synthetic_origin.py
     management/commands/seed_demo_history.py   # demo-only, idempotent, --dry-run, --seed
     tests/test_reached.py, test_historical_leads.py, test_seed_demo_history.py
   ia/

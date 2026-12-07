@@ -1,0 +1,701 @@
+{
+  "now": "2026-12-07T15:00:00Z",
+  "source": "modelo.ts @ 577713f",
+  "cases": [
+    {
+      "lead": {
+        "name": "applied enrolled",
+        "stage": "enrolled",
+        "channel": "web",
+        "program": "mgti",
+        "preferred_contact": "whatsapp",
+        "message": "Hola",
+        "promo_opt_in": true,
+        "created_at": "2026-11-01T10:00:00Z",
+        "first_contacted_at": "2026-11-02T10:00:00Z",
+        "contact_times": [
+          "2026-11-02T10:00:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 1,
+        "nivel": "postuló",
+        "factores": []
+      }
+    },
+    {
+      "lead": {
+        "name": "admitted",
+        "stage": "admitted",
+        "channel": "facebook",
+        "program": "mia",
+        "preferred_contact": "email",
+        "message": "",
+        "promo_opt_in": false,
+        "created_at": "2026-11-01T10:00:00Z",
+        "first_contacted_at": null,
+        "contact_times": [],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 1,
+        "nivel": "postuló",
+        "factores": []
+      }
+    },
+    {
+      "lead": {
+        "name": "exam",
+        "stage": "exam",
+        "channel": "linkedin",
+        "program": "dis",
+        "preferred_contact": "phone",
+        "message": "",
+        "promo_opt_in": false,
+        "created_at": "2026-11-05T10:00:00Z",
+        "first_contacted_at": null,
+        "contact_times": [],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 1,
+        "nivel": "postuló",
+        "factores": []
+      }
+    },
+    {
+      "lead": {
+        "name": "lost",
+        "stage": "lost",
+        "channel": "tiktok",
+        "program": "msw",
+        "preferred_contact": "whatsapp",
+        "message": "Info",
+        "promo_opt_in": true,
+        "created_at": "2026-11-01T10:00:00Z",
+        "first_contacted_at": "2026-11-01T12:00:00Z",
+        "contact_times": [
+          "2026-11-01T12:00:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0,
+        "nivel": "cerrado",
+        "factores": []
+      }
+    },
+    {
+      "lead": {
+        "name": "mature contacted at 31 h with 2 contacts",
+        "stage": "contacted",
+        "channel": "facebook",
+        "program": "mgti",
+        "preferred_contact": "whatsapp",
+        "message": "Quiero información",
+        "promo_opt_in": true,
+        "created_at": "2026-11-10T09:00:00Z",
+        "first_contacted_at": "2026-11-11T16:00:00Z",
+        "contact_times": [
+          "2026-11-11T16:00:00Z",
+          "2026-11-15T10:00:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.254,
+        "nivel": "media",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "Dejó un mensaje con su consulta",
+            "efecto": "sube",
+            "peso": 0.31
+          },
+          {
+            "factor": "Llegó por Facebook",
+            "efecto": "baja",
+            "peso": -0.15
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "provisional 3 days, no contact",
+        "stage": "new",
+        "channel": "instagram",
+        "program": "mia",
+        "preferred_contact": "email",
+        "message": "",
+        "promo_opt_in": false,
+        "created_at": "2026-12-04T15:00:00Z",
+        "first_contacted_at": null,
+        "contact_times": [],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.209,
+        "nivel": "media",
+        "provisional": true,
+        "factores": [
+          {
+            "factor": "Aún sin conversaciones",
+            "efecto": "baja",
+            "peso": -0.86
+          },
+          {
+            "factor": "Llegó por Instagram",
+            "efecto": "baja",
+            "peso": -0.52
+          },
+          {
+            "factor": "No dejó mensaje",
+            "efecto": "baja",
+            "peso": -0.24
+          },
+          {
+            "factor": "Interés en IA",
+            "efecto": "sube",
+            "peso": 0.22
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "mature never contacted",
+        "stage": "new",
+        "channel": "whatsapp",
+        "program": "madi",
+        "preferred_contact": "whatsapp",
+        "message": "Costos?",
+        "promo_opt_in": false,
+        "created_at": "2026-11-17T08:00:00Z",
+        "first_contacted_at": null,
+        "contact_times": [],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.179,
+        "nivel": "baja",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "Aún sin conversaciones",
+            "efecto": "baja",
+            "peso": -0.86
+          },
+          {
+            "factor": "Dejó un mensaje con su consulta",
+            "efecto": "sube",
+            "peso": 0.31
+          },
+          {
+            "factor": "Interés en Analítica de Datos",
+            "efecto": "sube",
+            "peso": 0.23
+          },
+          {
+            "factor": "Llegó por WhatsApp",
+            "efecto": "sube",
+            "peso": 0.19
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "first contact after day 14",
+        "stage": "contacted",
+        "channel": "web",
+        "program": "mcs",
+        "preferred_contact": "phone",
+        "message": "",
+        "promo_opt_in": true,
+        "created_at": "2026-11-01T08:00:00Z",
+        "first_contacted_at": "2026-11-17T08:00:00Z",
+        "contact_times": [
+          "2026-11-17T08:00:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.065,
+        "nivel": "baja",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "Aún sin conversaciones",
+            "efecto": "baja",
+            "peso": -0.86
+          },
+          {
+            "factor": "Interés en Ciberseguridad",
+            "efecto": "baja",
+            "peso": -0.32
+          },
+          {
+            "factor": "No dejó mensaje",
+            "efecto": "baja",
+            "peso": -0.24
+          },
+          {
+            "factor": "Primera respuesta en 336 h",
+            "efecto": "baja",
+            "peso": -0.12
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "internal notes are not contacts",
+        "stage": "follow_up",
+        "channel": "referral",
+        "program": "ddt",
+        "preferred_contact": "email",
+        "message": "Doctorado",
+        "promo_opt_in": false,
+        "created_at": "2026-11-05T08:00:00Z",
+        "first_contacted_at": "2026-11-05T20:00:00Z",
+        "contact_times": [
+          "2026-11-05T20:00:00Z"
+        ],
+        "internal_note_times": [
+          "2026-11-06T08:00:00Z",
+          "2026-11-07T08:00:00Z",
+          "2026-11-08T08:00:00Z"
+        ]
+      },
+      "expected": {
+        "probabilidad": 0.534,
+        "nivel": "alta",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "Llegó por un referido",
+            "efecto": "sube",
+            "peso": 0.91
+          },
+          {
+            "factor": "Interés en Doctorado Deep Tech",
+            "efecto": "sube",
+            "peso": 0.59
+          },
+          {
+            "factor": "1 conversación(es) en sus primeros 14 días",
+            "efecto": "baja",
+            "peso": -0.43
+          },
+          {
+            "factor": "Dejó un mensaje con su consulta",
+            "efecto": "sube",
+            "peso": 0.31
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "six contacts capped at four",
+        "stage": "follow_up",
+        "channel": "facebook",
+        "program": "msw",
+        "preferred_contact": "whatsapp",
+        "message": "Hola",
+        "promo_opt_in": true,
+        "created_at": "2026-11-01T08:00:00Z",
+        "first_contacted_at": "2026-11-01T09:30:00Z",
+        "contact_times": [
+          "2026-11-01T09:30:00Z",
+          "2026-11-02T09:30:00Z",
+          "2026-11-03T09:30:00Z",
+          "2026-11-04T09:30:00Z",
+          "2026-11-05T09:30:00Z",
+          "2026-11-06T09:30:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.514,
+        "nivel": "alta",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "4 conversación(es) en sus primeros 14 días",
+            "efecto": "sube",
+            "peso": 0.85
+          },
+          {
+            "factor": "Dejó un mensaje con su consulta",
+            "efecto": "sube",
+            "peso": 0.31
+          },
+          {
+            "factor": "Primera respuesta en 2 h",
+            "efecto": "sube",
+            "peso": 0.17
+          },
+          {
+            "factor": "Interés en Ing. de Software",
+            "efecto": "sube",
+            "peso": 0.16
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "no program is orientacion",
+        "stage": "contacted",
+        "channel": "referral",
+        "program": null,
+        "preferred_contact": "phone",
+        "message": "",
+        "promo_opt_in": false,
+        "created_at": "2026-11-12T08:00:00Z",
+        "first_contacted_at": "2026-11-13T08:00:00Z",
+        "contact_times": [
+          "2026-11-13T08:00:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.119,
+        "nivel": "baja",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "Interés en solo orientación",
+            "efecto": "baja",
+            "peso": -0.95
+          },
+          {
+            "factor": "Llegó por un referido",
+            "efecto": "sube",
+            "peso": 0.91
+          },
+          {
+            "factor": "1 conversación(es) en sus primeros 14 días",
+            "efecto": "baja",
+            "peso": -0.43
+          },
+          {
+            "factor": "No dejó mensaje",
+            "efecto": "baja",
+            "peso": -0.24
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "unknown program code is orientacion",
+        "stage": "contacted",
+        "channel": "tiktok",
+        "program": "mxx",
+        "preferred_contact": "whatsapp",
+        "message": "Hola",
+        "promo_opt_in": true,
+        "created_at": "2026-11-12T08:00:00Z",
+        "first_contacted_at": "2026-11-12T20:00:00Z",
+        "contact_times": [
+          "2026-11-12T20:00:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.041,
+        "nivel": "baja",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "Interés en solo orientación",
+            "efecto": "baja",
+            "peso": -0.95
+          },
+          {
+            "factor": "Llegó por TikTok",
+            "efecto": "baja",
+            "peso": -0.73
+          },
+          {
+            "factor": "1 conversación(es) en sus primeros 14 días",
+            "efecto": "baja",
+            "peso": -0.43
+          },
+          {
+            "factor": "Dejó un mensaje con su consulta",
+            "efecto": "sube",
+            "peso": 0.31
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "whitespace message",
+        "stage": "new",
+        "channel": "instagram",
+        "program": "madi",
+        "preferred_contact": "email",
+        "message": "   ",
+        "promo_opt_in": true,
+        "created_at": "2026-11-01T08:00:00Z",
+        "first_contacted_at": null,
+        "contact_times": [],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.051,
+        "nivel": "baja",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "Aún sin conversaciones",
+            "efecto": "baja",
+            "peso": -0.86
+          },
+          {
+            "factor": "Llegó por Instagram",
+            "efecto": "baja",
+            "peso": -0.52
+          },
+          {
+            "factor": "No dejó mensaje",
+            "efecto": "baja",
+            "peso": -0.24
+          },
+          {
+            "factor": "Interés en Analítica de Datos",
+            "efecto": "sube",
+            "peso": 0.23
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "answered in under one hour",
+        "stage": "contacted",
+        "channel": "web",
+        "program": "mia",
+        "preferred_contact": "whatsapp",
+        "message": "Info",
+        "promo_opt_in": false,
+        "created_at": "2026-11-20T08:00:00Z",
+        "first_contacted_at": "2026-11-20T08:30:00Z",
+        "contact_times": [
+          "2026-11-20T08:30:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.288,
+        "nivel": "media",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "1 conversación(es) en sus primeros 14 días",
+            "efecto": "baja",
+            "peso": -0.43
+          },
+          {
+            "factor": "Dejó un mensaje con su consulta",
+            "efecto": "sube",
+            "peso": 0.31
+          },
+          {
+            "factor": "Interés en IA",
+            "efecto": "sube",
+            "peso": 0.22
+          },
+          {
+            "factor": "Respondido en menos de 1 h",
+            "efecto": "sube",
+            "peso": 0.2
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "provisional 10 days with one contact",
+        "stage": "contacted",
+        "channel": "linkedin",
+        "program": "ddt",
+        "preferred_contact": "phone",
+        "message": "Investigación",
+        "promo_opt_in": true,
+        "created_at": "2026-11-27T15:00:00Z",
+        "first_contacted_at": "2026-11-28T03:00:00Z",
+        "contact_times": [
+          "2026-11-28T03:00:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.402,
+        "nivel": "alta",
+        "provisional": true,
+        "factores": [
+          {
+            "factor": "Interés en Doctorado Deep Tech",
+            "efecto": "sube",
+            "peso": 0.59
+          },
+          {
+            "factor": "Llegó por LinkedIn",
+            "efecto": "sube",
+            "peso": 0.45
+          },
+          {
+            "factor": "1 conversación(es) en sus primeros 14 días",
+            "efecto": "baja",
+            "peso": -0.43
+          },
+          {
+            "factor": "Dejó un mensaje con su consulta",
+            "efecto": "sube",
+            "peso": 0.31
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "created now",
+        "stage": "new",
+        "channel": "facebook",
+        "program": "mcs",
+        "preferred_contact": "whatsapp",
+        "message": "",
+        "promo_opt_in": false,
+        "created_at": "2026-12-07T15:00:00Z",
+        "first_contacted_at": null,
+        "contact_times": [],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.252,
+        "nivel": "media",
+        "provisional": true,
+        "factores": [
+          {
+            "factor": "Aún sin conversaciones",
+            "efecto": "baja",
+            "peso": -0.86
+          },
+          {
+            "factor": "Interés en Ciberseguridad",
+            "efecto": "baja",
+            "peso": -0.32
+          },
+          {
+            "factor": "No dejó mensaje",
+            "efecto": "baja",
+            "peso": -0.24
+          },
+          {
+            "factor": "Respondido en menos de 1 h",
+            "efecto": "sube",
+            "peso": 0.22
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "mature four contacts with message",
+        "stage": "follow_up",
+        "channel": "web",
+        "program": "madi",
+        "preferred_contact": "email",
+        "message": "Requisitos",
+        "promo_opt_in": true,
+        "created_at": "2026-11-01T08:00:00Z",
+        "first_contacted_at": "2026-11-01T14:00:00Z",
+        "contact_times": [
+          "2026-11-01T14:00:00Z",
+          "2026-11-03T14:00:00Z",
+          "2026-11-06T14:00:00Z",
+          "2026-11-10T14:00:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.58,
+        "nivel": "alta",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "4 conversación(es) en sus primeros 14 días",
+            "efecto": "sube",
+            "peso": 0.85
+          },
+          {
+            "factor": "Dejó un mensaje con su consulta",
+            "efecto": "sube",
+            "peso": 0.31
+          },
+          {
+            "factor": "Interés en Analítica de Datos",
+            "efecto": "sube",
+            "peso": 0.23
+          },
+          {
+            "factor": "Primera respuesta en 6 h",
+            "efecto": "sube",
+            "peso": 0.11
+          }
+        ]
+      }
+    },
+    {
+      "lead": {
+        "name": "contact half past hour rounding",
+        "stage": "contacted",
+        "channel": "whatsapp",
+        "program": "mgti",
+        "preferred_contact": "phone",
+        "message": "",
+        "promo_opt_in": false,
+        "created_at": "2026-11-15T08:00:00Z",
+        "first_contacted_at": "2026-11-15T10:30:00Z",
+        "contact_times": [
+          "2026-11-15T10:30:00Z"
+        ],
+        "internal_note_times": []
+      },
+      "expected": {
+        "probabilidad": 0.177,
+        "nivel": "baja",
+        "provisional": false,
+        "factores": [
+          {
+            "factor": "1 conversación(es) en sus primeros 14 días",
+            "efecto": "baja",
+            "peso": -0.43
+          },
+          {
+            "factor": "No dejó mensaje",
+            "efecto": "baja",
+            "peso": -0.24
+          },
+          {
+            "factor": "Llegó por WhatsApp",
+            "efecto": "sube",
+            "peso": 0.19
+          },
+          {
+            "factor": "Primera respuesta en 3 h",
+            "efecto": "sube",
+            "peso": 0.15
+          }
+        ]
+      }
+    }
+  ]
+}

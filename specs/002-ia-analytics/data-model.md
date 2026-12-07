@@ -40,9 +40,9 @@ changes afterwards.
 
 | Value | Label | Use |
 |---|---|---|
-| `synthetic` (new) | "Datos sintéticos (demo)" | leads made by `seed_demo_history` |
+| `synthetic` (new) | "Datos sintéticos (demo)" | leads made by `seed_demo_history`; the same value is added to `ConsentSource` for their prospects |
 
-Choices-only migration `leads/0002_createdvia_synthetic.py`, reversible. Not exposed in any
+Choices-only migration `leads/0002_synthetic_origin.py`, reversible. Not exposed in any
 API response (001 does not serialize `created_via`).
 
 ### 1.3 Existing data read (feature 001, unchanged)

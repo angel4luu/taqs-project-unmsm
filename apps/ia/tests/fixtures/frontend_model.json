@@ -1,0 +1,381 @@
+{
+ "version": "20261130-2020",
+ "entrenado": "2026-11-30T20:20:09+00:00",
+ "algoritmo": "Regresión logística (scikit-learn)",
+ "objetivo": "Probabilidad de que el interesado postule (llegue a Inscrito)",
+ "ventana_dias": 14,
+ "datos": {
+  "entrenamiento": {
+   "procesos": [
+    "2025-II",
+    "2026-I"
+   ],
+   "n": 2000,
+   "tasa_postulacion": 0.252
+  },
+  "prueba": {
+   "procesos": [
+    "2026-II"
+   ],
+   "n": 1000,
+   "tasa_postulacion": 0.268
+  },
+  "origen": "sintético calibrado con las cifras de la Unidad de Posgrado (reemplazable con import_excel)"
+ },
+ "umbral": 0.28,
+ "metricas": {
+  "accuracy": 0.704,
+  "precision": 0.462,
+  "recall": 0.638,
+  "f1": 0.536,
+  "roc_auc": 0.754,
+  "matriz_confusion": {
+   "vn": 533,
+   "fp": 199,
+   "fn": 97,
+   "vp": 171
+  }
+ },
+ "comparacion": [
+  {
+   "modelo": "Regresión logística",
+   "elegido": true,
+   "accuracy": 0.704,
+   "precision": 0.462,
+   "recall": 0.638,
+   "f1": 0.536,
+   "roc_auc": 0.754
+  },
+  {
+   "modelo": "Random Forest",
+   "elegido": false,
+   "accuracy": 0.716,
+   "precision": 0.478,
+   "recall": 0.642,
+   "f1": 0.548,
+   "roc_auc": 0.764
+  },
+  {
+   "modelo": "Línea base (todos = tasa promedio)",
+   "elegido": false,
+   "roc_auc": 0.5,
+   "accuracy": 0.732,
+   "precision": 0,
+   "recall": 0,
+   "f1": 0
+  }
+ ],
+ "curva_roc": [
+  {
+   "fpr": 0.0,
+   "tpr": 0.0
+  },
+  {
+   "fpr": 0.01,
+   "tpr": 0.097
+  },
+  {
+   "fpr": 0.025,
+   "tpr": 0.172
+  },
+  {
+   "fpr": 0.048,
+   "tpr": 0.243
+  },
+  {
+   "fpr": 0.06,
+   "tpr": 0.306
+  },
+  {
+   "fpr": 0.078,
+   "tpr": 0.351
+  },
+  {
+   "fpr": 0.092,
+   "tpr": 0.422
+  },
+  {
+   "fpr": 0.108,
+   "tpr": 0.463
+  },
+  {
+   "fpr": 0.135,
+   "tpr": 0.504
+  },
+  {
+   "fpr": 0.163,
+   "tpr": 0.534
+  },
+  {
+   "fpr": 0.19,
+   "tpr": 0.567
+  },
+  {
+   "fpr": 0.225,
+   "tpr": 0.608
+  },
+  {
+   "fpr": 0.281,
+   "tpr": 0.642
+  },
+  {
+   "fpr": 0.314,
+   "tpr": 0.687
+  },
+  {
+   "fpr": 0.367,
+   "tpr": 0.72
+  },
+  {
+   "fpr": 0.404,
+   "tpr": 0.754
+  },
+  {
+   "fpr": 0.471,
+   "tpr": 0.799
+  },
+  {
+   "fpr": 0.519,
+   "tpr": 0.828
+  },
+  {
+   "fpr": 0.555,
+   "tpr": 0.851
+  },
+  {
+   "fpr": 0.656,
+   "tpr": 0.884
+  },
+  {
+   "fpr": 0.701,
+   "tpr": 0.914
+  },
+  {
+   "fpr": 0.743,
+   "tpr": 0.94
+  },
+  {
+   "fpr": 0.828,
+   "tpr": 0.974
+  },
+  {
+   "fpr": 0.896,
+   "tpr": 0.989
+  },
+  {
+   "fpr": 1.0,
+   "tpr": 1.0
+  }
+ ],
+ "importancia": [
+  {
+   "variable": "contactos_14d",
+   "etiqueta": "Conversaciones en los primeros 14 días",
+   "peso": 0.538
+  },
+  {
+   "variable": "programa_orientacion",
+   "etiqueta": "Interés en solo orientación",
+   "peso": -0.319
+  },
+  {
+   "variable": "canal_referral",
+   "etiqueta": "Llegó por un referido",
+   "peso": 0.289
+  },
+  {
+   "variable": "dejo_mensaje",
+   "etiqueta": "Dejó un mensaje con su consulta",
+   "peso": 0.277
+  },
+  {
+   "variable": "canal_instagram",
+   "etiqueta": "Llegó por Instagram",
+   "peso": -0.239
+  },
+  {
+   "variable": "canal_tiktok",
+   "etiqueta": "Llegó por TikTok",
+   "peso": -0.195
+  },
+  {
+   "variable": "canal_linkedin",
+   "etiqueta": "Llegó por LinkedIn",
+   "peso": 0.142
+  },
+  {
+   "variable": "programa_mcs",
+   "etiqueta": "Interés en Ciberseguridad",
+   "peso": -0.116
+  },
+  {
+   "variable": "programa_ddt",
+   "etiqueta": "Interés en Doctorado Deep Tech",
+   "peso": 0.115
+  },
+  {
+   "variable": "programa_mia",
+   "etiqueta": "Interés en IA",
+   "peso": 0.098
+  },
+  {
+   "variable": "programa_madi",
+   "etiqueta": "Interés en Analítica de Datos",
+   "peso": 0.097
+  },
+  {
+   "variable": "canal_whatsapp",
+   "etiqueta": "Llegó por WhatsApp",
+   "peso": 0.093
+  },
+  {
+   "variable": "canal_facebook",
+   "etiqueta": "Llegó por Facebook",
+   "peso": -0.083
+  },
+  {
+   "variable": "programa_msw",
+   "etiqueta": "Interés en Ing. de Software",
+   "peso": 0.071
+  },
+  {
+   "variable": "log_horas_primera_respuesta",
+   "etiqueta": "Tiempo hasta la primera respuesta",
+   "peso": -0.066
+  },
+  {
+   "variable": "acepta_promociones",
+   "etiqueta": "Aceptó recibir novedades",
+   "peso": 0.048
+  },
+  {
+   "variable": "canal_web",
+   "etiqueta": "Llegó por la web",
+   "peso": 0.042
+  },
+  {
+   "variable": "programa_mgti",
+   "etiqueta": "Interés en Gestión de TI",
+   "peso": 0.024
+  },
+  {
+   "variable": "medio_email",
+   "etiqueta": "Prefiere correo",
+   "peso": -0.024
+  },
+  {
+   "variable": "medio_phone",
+   "etiqueta": "Prefiere llamada",
+   "peso": 0.023
+  },
+  {
+   "variable": "programa_dis",
+   "etiqueta": "Interés en Doctorado Ing. Sistemas",
+   "peso": 0.022
+  },
+  {
+   "variable": "medio_whatsapp",
+   "etiqueta": "Prefiere WhatsApp",
+   "peso": 0.003
+  }
+ ],
+ "parametros": {
+  "variables": [
+   "canal_facebook",
+   "canal_instagram",
+   "canal_linkedin",
+   "canal_tiktok",
+   "canal_whatsapp",
+   "canal_web",
+   "canal_referral",
+   "programa_mgti",
+   "programa_msw",
+   "programa_mia",
+   "programa_madi",
+   "programa_mcs",
+   "programa_dis",
+   "programa_ddt",
+   "programa_orientacion",
+   "medio_whatsapp",
+   "medio_email",
+   "medio_phone",
+   "dejo_mensaje",
+   "acepta_promociones",
+   "log_horas_primera_respuesta",
+   "contactos_14d"
+  ],
+  "media": [
+   0.248,
+   0.1735,
+   0.0905,
+   0.066,
+   0.189,
+   0.142,
+   0.091,
+   0.2,
+   0.1695,
+   0.171,
+   0.1535,
+   0.1185,
+   0.0485,
+   0.0365,
+   0.1025,
+   0.6395,
+   0.2155,
+   0.145,
+   0.438,
+   0.5595,
+   3.77849,
+   2.0125
+  ],
+  "desviacion": [
+   0.431852,
+   0.378679,
+   0.286897,
+   0.248282,
+   0.391509,
+   0.34905,
+   0.287609,
+   0.4,
+   0.375193,
+   0.376509,
+   0.360469,
+   0.323199,
+   0.21482,
+   0.187531,
+   0.303305,
+   0.480146,
+   0.411169,
+   0.352101,
+   0.496141,
+   0.496447,
+   1.127389,
+   1.263465
+  ],
+  "coeficientes": [
+   -0.083382,
+   -0.239111,
+   0.142031,
+   -0.195087,
+   0.09314,
+   0.042239,
+   0.288707,
+   0.023656,
+   0.070942,
+   0.098195,
+   0.097,
+   -0.115738,
+   0.022244,
+   0.114574,
+   -0.319396,
+   0.003387,
+   -0.023834,
+   0.023213,
+   0.27693,
+   0.047951,
+   -0.065946,
+   0.538431
+  ],
+  "intercepto": -1.320833
+ }
+}

@@ -45,7 +45,7 @@ def test_topics_are_the_documented_set():
     }
 
 
-def test_director_group_manages_facts_and_only_views_usage():
+def test_director_group_manages_facts_and_only_views_usage_and_models():
     from django.contrib.auth.models import Group
 
     def codenames(group):
@@ -55,6 +55,7 @@ def test_director_group_manages_facts_and_only_views_usage():
     assert codenames("Director") == {
         *(f"{action}_admissionfact" for action in ("add", "change", "view", "approve")),
         "view_assistantusage",
+        "view_modelversion",
     }
     assert codenames("Personal UPG") == set()
 

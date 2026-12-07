@@ -1,11 +1,12 @@
 """Read queries over prospects and leads."""
 
-from django.db.models import F, Prefetch, QuerySet, Window
+from django.db.models import BooleanField, F, Prefetch, QuerySet, Window
+from django.db.models.expressions import RawSQL
 from django.db.models.functions import RowNumber
 from django.http import Http404
 
 from apps.catalog.models import AdmissionCycle, Program
-from apps.leads.domain import CLOSED_STAGES
+from apps.leads.domain import CLOSED_STAGES, Stage
 from apps.leads.models import FollowUpNote, Lead, Prospect, StageTransition
 
 
@@ -61,3 +62,31 @@ def get_lead(public_id: str) -> Lead:
     if lead is None:
         raise Http404
     return lead
+
+
+# Funnel order after enrolment: reaching a later stage implies reaching the earlier ones.
+APPLIED_STAGES = (Stage.ENROLLED, Stage.EXAM, Stage.INTERVIEW, Stage.ADMITTED)
+
+# A non-correction transition into one of the stages that the lead's next transition does not
+# undo (domain-model §8, research R6). A correction is the new transition back, flagged; the
+# undone transition itself is not flagged, hence the look-ahead with LEAD().
+_REACHED_SQL = f"""
+EXISTS (
+    SELECT 1 FROM (
+        SELECT t.to_stage, t.is_correction,
+               LEAD(t.is_correction) OVER (ORDER BY t.created_at) AS next_is_correction
+        FROM {StageTransition._meta.db_table} t
+        WHERE t.lead_id = {Lead._meta.db_table}.id
+    ) s
+    WHERE NOT s.is_correction AND s.next_is_correction IS NOT TRUE AND s.to_stage = ANY(%s)
+)
+"""
+
+
+def _reached(stages) -> RawSQL:
+    return RawSQL(_REACHED_SQL, ([str(s) for s in stages],), output_field=BooleanField())
+
+
+def with_reached(leads: QuerySet[Lead]) -> QuerySet[Lead]:
+    """Annotates `applied` (reached enrolled or later) and `admitted`, corrections excluded."""
+    return leads.annotate(applied=_reached(APPLIED_STAGES), admitted=_reached([Stage.ADMITTED]))

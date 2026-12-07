@@ -1,5 +1,8 @@
 """Fixtures for the admission assistant. Reuses 001's user and catalog factories."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from apps.accounts.tests.factories import UserFactory
@@ -85,3 +88,21 @@ def admission_fact(db, director):
         return AdmissionFact.objects.create(**values)
 
     return make
+
+
+# Feature 002: the frontend's own model file (commit 577713f) is the reference card.
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture
+def frontend_card():
+    """A fresh copy of the frontend's `modelo.json` card; safe to change in a test."""
+    return json.loads((FIXTURES / "frontend_model.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def published_model(db, frontend_card):
+    """The frontend's card published as the active model version."""
+    from apps.ia.services import publish_model
+
+    return publish_model(frontend_card)

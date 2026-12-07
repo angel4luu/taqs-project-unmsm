@@ -108,3 +108,23 @@ docker compose exec web uv run python manage.py spectacular --validate --fail-on
 
 Plus the full quality gates in `CLAUDE.md`. The parity test (`apps/ia/tests/test_parity.py`)
 must pass with 100 % of the frontend cases (SC-002).
+
+## Parity fixtures (T014, recorded 2026-12-07)
+
+`apps/ia/tests/fixtures/frontend_model.json` is the frontend's `src/lib/ia/modelo.json` at commit
+`577713f`. `frontend_cases.json` holds 18 leads and the output of the frontend's own `predecir()`
+for each one. It was generated with Node v24.14.1 and tsx v4.23.15 by a throwaway script
+(not committed). The script converts each backend-shaped case into the frontend's `Interesado`
+(Spanish channel, contact and stage labels; internal notes as `'Nota interna'`) and calls
+`predecir(x, now)`. To regenerate:
+
+1. Clone `SebastianAyala201/posgrado-fisi-crm` and check out `577713f`, outside this repository.
+2. Write the cases in backend codes (`stage`, `channel`, `program`, `preferred_contact`,
+   `message`, `promo_opt_in`, `created_at`, `first_contacted_at`, `contact_times`,
+   `internal_note_times`).
+3. Run `npx tsx gen.mts <checkout> cases.json frontend_cases.json` (an `.mts` file, because the
+   script uses top-level `await`).
+
+"No aceptó novedades" cannot appear with this model: the contribution of `acepta_promociones`
+for a lead without promotions stays under the 0.08 factor threshold. `test_features.py` covers
+that text directly.

@@ -11,7 +11,7 @@ from django.conf import settings
 
 from apps.catalog.models import AdmissionCycle, Program
 from apps.catalog.selectors import get_current_cycle
-from apps.ia.models import AdmissionFact, Topic
+from apps.ia.models import AdmissionFact, ModelVersion, Topic
 
 # The whole knowledge block sent to the model (and used by the FAQ) stays under this size.
 MAX_PROMPT_CHARS = 8000
@@ -184,3 +184,8 @@ def _render(programs, cycle, facts) -> str:
         for f in facts
     ]
     return "\n".join(lines)
+
+
+def active_model() -> ModelVersion | None:
+    """The published model in use (feature 002), or None before the first training."""
+    return ModelVersion.objects.filter(is_active=True).first()

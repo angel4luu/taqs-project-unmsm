@@ -6,7 +6,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from apps.ia.models import AdmissionFact, AssistantUsage
+from apps.ia.models import AdmissionFact, AssistantUsage, ModelVersion
 from apps.ia.services import (
     approve_admission_fact,
     revoke_admission_fact,
@@ -92,6 +92,32 @@ class AssistantUsageAdmin(admin.ModelAdmin):
         "cap_reached_at",
     )
     readonly_fields = list_display + ("updated_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ModelVersion)
+class ModelVersionAdmin(admin.ModelAdmin):
+    """Published prediction models (feature 002). Read-only: training publishes them."""
+
+    list_display = ("version", "trained_at", "is_active", "roc_auc", "origin")
+    readonly_fields = ("version", "trained_at", "is_active", "roc_auc", "origin", "created_at")
+    exclude = ("card",)
+
+    @admin.display(description="ROC AUC")
+    def roc_auc(self, obj):
+        return obj.card.get("metricas", {}).get("roc_auc")
+
+    @admin.display(description="origen de los datos")
+    def origin(self, obj):
+        return obj.card.get("datos", {}).get("origen")
 
     def has_add_permission(self, request):
         return False
