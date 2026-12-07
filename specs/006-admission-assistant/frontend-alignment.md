@@ -21,9 +21,9 @@ by the team on 2026-11-30.
 |---|---|---|
 | A1 | Request and response use the frontend's names (`messages`, `respuesta`, `fuente`). | Backend adopts them as is (constitution I). |
 | A2 | The frontend's FAQ hard-codes the 2027-I dates and the program list. | The backend's rules use the catalog (programs, current cycle dates), so answers stay current. |
-| A3 | No source of truth for requirements, modality, costs policy. | A small set of admission facts, editable by the Director in the back-office, seeded from the frontend's FAQ texts. To be validated by the Director. |
+| A3 | No source of truth for requirements, modality, costs policy or current admission steps. | A small set of admission facts, editable by the Director in the back-office, seeded from official public UPG sources. Record the source URL and review date. The current official guide determines the number and wording of steps. |
 | A4 | Constitution IV: "Public endpoints MUST be limited to registration". | **Q1 = A**: amend the constitution (MINOR, v1.2.0) to allow this one public endpoint with the FR-009–FR-013 limits. Needs 2 team approvals. |
-| A5 | Visitor text sent to an external model = possible transfer abroad of personal data (Ley 29733); cost and abuse on a public endpoint. | **Q2 = B**: language model with FAQ fallback, behind an ADR (provider, data sent, region, retention, training opt-out, cost cap, abuse). Redact emails, phones, DNIs before sending. |
+| A5 | Visitor text sent to an external model = possible transfer abroad of personal data (Ley 29733); cost and abuse on a public endpoint. | **Q2 = B**: Gemini language model with FAQ fallback, behind ADR-0012 (provider, data sent, region, retention, paid project, cost cap, abuse). Redact emails, phones, DNIs before sending. Do not send visitor text through an unpaid Gemini project. |
 | A6 | No bot check in the widget. | Rate, size and conversation limits plus the spending cap. No Turnstile now (would need a frontend change). |
 | A7 | Visitors must be told about the external AI service. | **Decided (Q1 = A)**: one line in the widget, visible before typing. Proposed text: "Respuestas automáticas generadas con un servicio de IA externo. No compartas datos personales (DNI, teléfono, correo)." |
 | A8 | On error the widget shows its own fallback text; the backend should rarely error. | The backend always answers (rules) except for validation and throttling errors. |
@@ -42,6 +42,21 @@ POST /api/v1/ia/chat/          (public, anonymous, throttled)
 - Field names as the widget sends them; greeting not included.
 - Fallback to rules on any provider problem, so the widget's own error text rarely shows.
 
+## Phase 0 preview handoff
+
+`prototype/admission_assistant/server.py` serves the same path and exact success fields on
+localhost. `official_snapshot.json` records sourced program and admission facts; its program
+list maps to feature 001's `catalog.Program`, while the admission facts map to feature 006's
+Director-approved `AdmissionFact`. `test_preview.py` checks the widget contract and grounded
+answers independently. The Django selector will replace the static program list and add
+verified current-cycle dates. The preview returns `fuente: faq` by default. Optional local Gemini
+mode sends admission questions with the official-source snapshot and may return `fuente: llm`;
+unsupported input stays on FAQ. The Django integration will add the production LLM adapter,
+budget, shared throttle and admin review.
+
+The frontend can point its API base URL at `http://127.0.0.1:8765/api/v1` for a local demo.
+This preview is not a public deployment or a replacement for the production backend.
+
 ## 5. Frontend change list
 
 | Change | Required? |
@@ -51,7 +66,7 @@ POST /api/v1/ia/chat/          (public, anonymous, throttled)
 ## 6. Pending
 
 - [x] Spec Q1: privacy notice shown in the widget (A7).
-- [ ] Constitution v1.2.0 amendment (public assistant endpoint), 2 approvals.
-- [ ] ADR-0012: language model provider and data handling (during `/speckit-plan`).
-- [ ] Director validates the admission facts and the costs wording.
+- [x] Constitution v1.2.0 amendment drafted (public assistant endpoint); 2 team approvals pending.
+- [x] ADR-0012 drafted for Gemini; team acceptance and account-specific transfer review pending.
+- [ ] Director validates locally maintained admission facts and costs wording against official UPG sources before provider activation.
 - [ ] Send §3 and §5 to the frontend team.

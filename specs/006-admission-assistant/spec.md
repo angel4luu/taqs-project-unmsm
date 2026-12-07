@@ -16,6 +16,12 @@ reads or writes prospect or lead data.
 
 ## Context
 
+An independent localhost preview can use a dated snapshot of official UNMSM information while
+feature 001's Django foundation is built in parallel. It demonstrates the existing widget's
+request/response contract and safe admission answers. Optional local Gemini mode answers ordinary
+admission questions using the dated official-source snapshot, with FAQ fallback; the production LLM, editable facts, current catalog
+dates, spending cap and public release remain in the Django implementation.
+
 The public landing page already has a chat widget ("Asistente de admisión"). In demo mode it
 answers from keyword rules in the browser. In API mode it sends the conversation to the backend
 and shows the answer; if the call fails, it shows "Tuve un problema para responder. Déjanos tus
@@ -152,7 +158,9 @@ not reveal its instructions. Check that logs contain no visitor text.
 - **FR-002**: Answers MUST only use the UPG's public information: the active programs from the
   catalog (names, degree, area, description), the current cycle's registration dates, and a
   maintained set of facts about requirements, modality and schedules, costs policy and the
-  three admission steps. (A3)
+  admission steps published for the current process. Cycle dates MUST be labeled demo when
+  configured as demo, and otherwise presented as official only after an approved official-source
+  fact matches the catalog's cycle code and both dates. (A3)
 - **FR-003**: Every answer MUST end by inviting the visitor to the registration form, and MUST be
   short (at most about 120 words).
 - **FR-004**: When the public information does not contain the answer, the assistant MUST say so
@@ -215,8 +223,8 @@ not reveal its instructions. Check that logs contain no visitor text.
   the backend with no frontend code changes other than the privacy notice line.
 - **SC-002**: For a set of 20 typical visitor questions, at least 90% of answers are on topic and
   consistent with the UPG's public information, and 100% invite the visitor to the form.
-- **SC-003**: 95% of answers arrive within 6 seconds when the model answers, and within 1 second
-  when the rules answer.
+- **SC-003**: After warm-up on the target environment, at least 95 of 100 sequential successful
+  model answers arrive within 6 seconds, and at least 95 of 100 rule-based answers within 1 second.
 - **SC-004**: With the provider failing in every way listed in Story 2, 100% of questions still
   get a rule-based answer.
 - **SC-005**: For a set of 10 attempts to change the assistant's role or extract its

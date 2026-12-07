@@ -1,17 +1,13 @@
 <!--
 Sync Impact Report
-- Version: 1.0.0 → 1.1.0 (MINOR: principle I and the stack constraints expanded for the staff
-  API and the Render hosting)
+- Version: 1.1.0 → 1.2.0 proposed (MINOR: one bounded public assistant endpoint)
 - Modified:
-  - I. API-First Backend: staff UI moves to the frontend portal; admin limited to superusers and
-    catalogs; the frontend's existing client defines the contract
-  - IV. Secrets: Render secret env vars replace Google Secret Manager
-  - Technology Stack › Auth: JWT for the staff API
-  - Technology Stack › Background work, Deployment: Render
-  - Sprint alignment, Environments
-- Driven by: ADR-0009 (supersedes ADR-0002), ADR-0010 (supersedes ADR-0003), ADR-0011
-  (supersedes ADR-0004 and the scheduling part of ADR-0005)
-- Follow-up: approval by at least two team members in the PR (Governance)
+  - IV. Personal Data Protection: permits `/api/v1/ia/chat/` with rate, size, privacy and cost
+    limits; registration alone requires a bot check
+  - Technology Stack › Auth: distinguishes registration from the assistant
+- Driven by: feature 006 and proposed ADR-0012
+- Follow-up: approval by at least two team members in the PR, account-specific privacy and
+  cross-border transfer review before Gemini is enabled
 -->
 # Posgrado FISI Admissions CRM — Backend Constitution
 
@@ -83,8 +79,13 @@ Prospects' personal data is covered by Peru's Ley N.º 29733 (Personal Data Prot
 - Public registration MUST capture explicit, timestamped consent to data processing. Records
   without consent MUST NOT be stored.
 - Access MUST be role-based. Initial roles are Director de Posgrado (read all, reports) and
-  UPG staff (manage prospects). Public endpoints MUST be limited to registration and MUST be
-  rate-limited and protected against bots.
+  UPG staff (manage prospects). Public endpoints MUST be limited to registration and the
+  admission assistant at `/api/v1/ia/chat/`. Both MUST be rate-limited and protected against
+  abuse. Registration requires a bot check. The assistant MUST limit message size and
+  conversation length, have no access to prospect or staff data, redact common identifiers
+  before any provider call, and fall back to approved public admission facts when the provider
+  is unavailable or its spending cap is reached. Visitor messages and answers MUST NOT be
+  persisted or logged by this backend.
 - Personal data (names, emails, phones, document numbers) MUST NOT appear in logs, error
   messages, or analytics exports beyond what the role is allowed to see.
 - Secrets MUST come from environment variables (Render secret env vars when deployed) and MUST NEVER be
@@ -115,9 +116,10 @@ also easier for UPG and FISI IT to take over afterwards.
 - **Database**: PostgreSQL 16+. All schema changes go through Django migrations. Migrations
   MUST be reversible or explicitly documented as irreversible.
 - **Auth**: The staff API uses JWT access tokens valid for one 8-hour shift, with no refresh in
-  the demo-data MVP (ADR-0010). The Django admin uses session authentication. The public API is anonymous,
-  protected by Cloudflare Turnstile and throttling. DRF defaults to `IsAuthenticated`, so public
-  views must opt in explicitly.
+  the demo-data MVP (ADR-0010). The Django admin uses session authentication. Public API views
+  are anonymous and must opt in explicitly. Registration uses Cloudflare Turnstile and
+  throttling; the admission assistant uses throttling, bounded input and a spending cap because
+  its existing frontend widget has no bot-check token. DRF defaults to `IsAuthenticated`.
 - **Background work**: Management commands run from a Render cron job (ADR-0011). No Celery,
   Redis or broker without a new ADR (ADR-0005).
 - **Deployment**: Render (web service from the Docker image, Render Postgres, cron job, declared
@@ -170,4 +172,4 @@ also easier for UPG and FISI IT to take over afterwards.
 - Runtime development guidance for AI agents lives in `CLAUDE.md` and MUST stay consistent
   with this document.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-02 | **Last Amended**: 2026-11-30
+**Version**: 1.2.0 (proposed; requires two team approvals) | **Ratified**: 2026-11-02 | **Last Amended**: pending approval

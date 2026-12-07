@@ -1,0 +1,56 @@
+[
+  {
+    "name": "01-programas",
+    "method": "POST",
+    "path": "/api/v1/ia/chat/",
+    "status": 200,
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "¿Qué doctorados ofrecen?"
+        }
+      ]
+    },
+    "response": {
+      "respuesta": "La FISI ofrece dos doctorados: Doctorado en Deep Tech con enfoque en Inteligencia Artificial y Tecnologías Emergentes — Semipresencial, y Doctorado en Ingeniería de Sistemas e Informática — Presencial.\n\nPara más detalles, consulta el sitio oficial. ¡Te invitamos a completar nuestro formulario Quiero información!",
+      "fuente": "llm"
+    }
+  },
+  {
+    "name": "02-requisitos",
+    "method": "POST",
+    "path": "/api/v1/ia/chat/",
+    "status": 200,
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "¿Qué requisitos piden para doctorado?"
+        }
+      ]
+    },
+    "response": {
+      "respuesta": "Para postular al doctorado en la FISI de la UNMSM, se requiere: resumen de hoja de vida, constancia SUNEDU del grado de Maestro o Doctor, documento de identidad, certificado o constancia de idioma, recibo de pago y proyecto de investigación. La UPG puede solicitar documentos adicionales. El pago se realiza en SanMarket-UNMSM (BCP o Yape). \n\nPara más detalles, consulta el sitio oficial. \n\nTe invitamos a completar nuestro formulario: Quiero información.",
+      "fuente": "llm"
+    }
+  },
+  {
+    "name": "03-admision",
+    "method": "POST",
+    "path": "/api/v1/ia/chat/",
+    "status": 200,
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "¿Cuáles son los pasos de admisión?"
+        }
+      ]
+    },
+    "response": {
+      "respuesta": "La guía oficial organiza la postulación en ocho pasos:\n1. Consultar cronograma.\n2. Verificar vacantes.\n3. Revisar requisitos.\n4. Pagar inscripción.\n5. Inscribirse por internet.\n6. Enviar expediente.\n7. Rendir evaluación.\n8. Consultar resultados.\n\nPara más detalles, te invito a llenar nuestro formulario \"Quiero información\".",
+      "fuente": "llm"
+    }
+  }
+]

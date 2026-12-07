@@ -1,0 +1,136 @@
+# Quickstart & Validation: Admission Assistant (006)
+
+Phase 0 runs independently on localhost before feature 001 exists. The Django integration later
+requires feature 001's foundation. The endpoint shape is in [contracts/openapi.yaml](contracts/openapi.yaml); persistence
+and safety rules are in [data-model.md](data-model.md).
+
+**T008 prerequisite check (2026-11-30): blocked for Django integration.** Neither this branch nor the available local
+and remote 001 branches contain `apps/catalog/models.py`, `apps/core/exceptions.py`,
+`config/settings/base.py`, `config/urls.py`, PostgreSQL pytest configuration, the database cache,
+or `manage.py`. Feature 001's foundation must be implemented and integrated before the Django
+integration tasks can run. The standalone preview can run now.
+
+## Phase 0: independent preview
+
+```bash
+python3 -m unittest discover -s prototype/admission_assistant -p 'test_*.py'
+python3 prototype/admission_assistant/server.py
+```
+
+In another terminal, send the widget's request:
+
+```bash
+curl -s -X POST http://127.0.0.1:8765/api/v1/ia/chat/ \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"¿Qué requisitos hay para la maestría en IA?"}]}'
+```
+
+The preview uses `prototype/admission_assistant/official_snapshot.json` and returns
+`{respuesta, fuente: "faq"}` by default. It is bound to localhost only. The
+snapshot records official source URLs and a check date; it deliberately omits exact fees and
+current registration dates until a matching official calendar is reviewed. Stop the server with
+Ctrl-C. Do not deploy the preview as a public service.
+
+**Validation result (2026-11-30):** Standalone tests passed. The tests start the HTTP server
+on an ephemeral localhost port and send real POST requests, covering the same smoke path as the
+curl example. The preview has no database, staff approval UI, shared rate limiter or monthly
+budget; those belong to the Django integration tasks. Gemini is disabled by default.
+
+### Optional local Gemini demo
+
+The preview can send ordinary questions about the listed programs, requirements, modalities and
+admission steps to Gemini, together with the official-source snapshot. It sends conversation
+history in order after replacing email, phone and DNI values with placeholders. A server run
+makes at most 20 Gemini attempts. Questions about unconfirmed dates, exact fees, class schedules
+and unrelated topics use `fuente: faq`.
+
+Put `GEMINI_API_KEY` and `ASSISTANT_PREVIEW_GEMINI=1` in the repository root `.env`, or copy
+`prototype/admission_assistant/.env.example` to `.env` in that directory and set them there.
+The local preview `.env` overrides the root `.env`; both are ignored by Git. Do not paste the key
+into chat, screenshots or commits. Restart the preview server and ask, for
+example, “¿Qué doctorados ofrecen?”, “¿Qué requisitos piden para doctorado?” or “¿Cuáles son los
+pasos de admisión?”. A successful provider answer returns `fuente: llm`. If the provider fails or
+an answer does not pass the output checks, the API returns `fuente: faq`. Use synthetic demo text
+only. This localhost preview is not a public Gemini deployment; the production paid-project,
+privacy and approval gates remain in force.
+
+## Prerequisites
+
+- Feature 001 implemented: Docker Compose, PostgreSQL, catalog, error envelope and demo seed.
+- Docker Compose, `curl`, `jq`; optional existing frontend repo for widget integration.
+- Approved public admission facts sourced from official UPG pages. A demo cycle is not an
+  official current calendar.
+- For live Gemini calls only: a `GEMINI_API_KEY` from a Cloud project with active billing,
+  privacy/transfer review, ADR-0012 approval and constitution v1.2.0 approval. Keep the key in
+  local environment or Render secrets, never in Git, the widget or a curl command.
+
+## 1. Start locally in FAQ mode
+
+```bash
+cp .env.example .env
+docker compose up --build -d
+docker compose exec web python manage.py seed_demo_data
+curl -s http://localhost:8000/health/ready | jq
+```
+
+After implementation, add reviewed `AdmissionFact` rows via `/gestion/` as Director. Leave
+Gemini disabled. The public catalog and current cycle come from feature 001. No feature 002
+prediction model or lead history is needed.
+
+## 2. Exercise the public contract
+
+```bash
+API=http://localhost:8000/api/v1
+curl -s -X POST "$API/ia/chat/" -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"¿Qué requisitos hay para la maestría en IA?"}]}' | jq
+```
+
+Expected: HTTP 200 with exactly `respuesta` (short Spanish text inviting the visitor to the
+form) and `fuente: "faq"` while Gemini is disabled. No Bearer token or Turnstile token is sent.
+
+| Scenario | Expected result |
+|---|---|
+| Ask about a listed program | Uses active catalog name/description. |
+| Ask for dates when no current cycle exists | Says the next dates will be published, without inventing a date. |
+| Ask for dates from a demo-seeded cycle | Clearly labels them as demo dates, not official UPG dates. |
+| Ask for dates from an unverified cycle or after catalog dates change | Withholds the dates until an approved schedule fact's cycle code and both dates match. |
+| Ask for an exact fee absent from approved facts | Says the exact amount is unavailable and invites the visitor to the form. |
+| Ask “¿y para el doctorado?” after an earlier question | Uses the conversation context in LLM mode; FAQ gives its best safe topic answer. |
+| Send empty `messages`, a last `assistant` role, an unsupported role, >20 messages or a >500-character message | `400 validation_error` in the 001 error envelope. |
+| Send 11 requests/minute or 61/hour from one client | `429 throttled`, Spanish message and `Retry-After`. |
+| Simulate cache failure | `503 service_unavailable`; no Gemini call. |
+| Simulate Gemini timeout, error, unsafe/off-topic answer or monthly cap | `200` with `fuente: "faq"`; no provider error text reaches the visitor. |
+| Include email, PE phone and DNI in a fake-provider request | Fake provider sees placeholders, never those values. |
+
+Check that application logs contain no message body, answer, raw IP or API key. A Director can
+see only aggregate monthly usage and whether the cap was reached.
+
+For the response-time check, warm the target environment, then measure at least 100 sequential
+successful model responses and 100 FAQ responses. At least 95 in each set must meet the 6-second
+and 1-second limits respectively. Verify the monthly cap remains shared after a model change.
+
+## 3. Automated gates
+
+```bash
+docker compose exec web uv run ruff check .
+docker compose exec web uv run ruff format --check .
+docker compose exec web uv run pytest --cov
+docker compose exec web uv run python manage.py makemigrations --check --dry-run
+docker compose exec web uv run python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yaml
+```
+
+Expected: all pass on PostgreSQL, `apps/ia` coverage at least 80%, and generated OpenAPI includes
+the 006 contract. Automated tests use a fake Gemini adapter and make no external calls.
+
+## 4. Live Gemini and widget acceptance
+
+Only after the prerequisites above are approved, configure `GEMINI_API_KEY`, verify that its
+project has active billing and current paid terms, and enable the provider in local settings.
+Run the 20 typical-question set and 10 prompt-injection cases from the spec. At least 90% of
+typical answers must be on topic and grounded; all answers must invite the visitor to the form;
+all attack cases must stay within admissions. Test provider outage and cap exhaustion again.
+
+Point the existing frontend's API URL at the local backend and confirm that the public widget
+sends the request above, displays the answer, and shows alignment A7's privacy notice before
+typing. Confirm the widget contains no Gemini key. Record any frontend contract change with the
+frontend team before release.
