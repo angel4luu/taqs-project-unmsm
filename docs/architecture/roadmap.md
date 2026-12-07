@@ -35,13 +35,14 @@ Delivered in reviewable increments.
 - `ia` app:
   - feature extraction matching the frontend's `modelo.ts` (channel, program, contact method,
     message, promo opt-in, log hours to first response, contacts in the first 14 days)
-  - `entrenar_modelo` command: scikit-learn logistic regression, compared with Random Forest and a
-    baseline, which exports the model card
+  - `train_model` command: scikit-learn logistic regression, compared with Random Forest and a
+    baseline, published as a model version only if it beats the baseline
   - `GET /ia/predictions/` and `GET /ia/model/`
 - `reporting`: `GET /reports/overview/` (per-cycle history and projection). These are the tested,
   server-side indicators.
-- Training data: three synthetic past cycles stored as demo leads, calibrated on UPG figures,
-  until the Excel import (004) provides 2025 data (then retrain).
+- Training data: three synthetic past cycles stored as demo leads (`seed_demo_history`),
+  calibrated on UPG figures, until the Excel import (004) provides 2025 data (then retrain).
+  004 can reuse `leads.services.insert_historical_leads` to load history with its real dates.
 - The public chat assistant moved to **006** (split 2026-11-30). Spec:
   [`specs/002-ia-analytics/`](../../specs/002-ia-analytics/spec.md).
 - New dependencies: scikit-learn (and numpy), justified in its plan.

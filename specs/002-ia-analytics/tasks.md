@@ -129,9 +129,9 @@ Research ids (R1–R11) point to `research.md`; DM § to `data-model.md`.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T047 [P] Add a "Documented exceptions" entry to `docs/architecture/api-guidelines.md` citing ADR-0013: the 006 chat (`respuesta`, `fuente`) and the three 002 IA and reports routes use the frontend's Spanish field names and values (G1); error codes stay English. Mark ADR-0013 `Accepted` (status line and `docs/adr/README.md`) only when the 002 pull request is approved.
-- [ ] T048 [P] Update `specs/002-ia-analytics/frontend-alignment.md`: status, G16 confirmed, and the §6 pending items (frontend confirmation of §3 including `sintetico`, Director confirmation of the calibration figures).
-- [ ] T049 [P] Update `docs/architecture/roadmap.md` 002 section and `docs/architecture/overview.md` §6 if any module name differs from the plan; add `seed_demo_history` and `train_model` to the commands list in `CLAUDE.md`.
+- [X] T047 [P] Add a "Documented exceptions" entry to `docs/architecture/api-guidelines.md` citing ADR-0013: the 006 chat (`respuesta`, `fuente`) and the three 002 IA and reports routes use the frontend's Spanish field names and values (G1); error codes stay English. Mark ADR-0013 `Accepted` (status line and `docs/adr/README.md`) only when the 002 pull request is approved.
+- [X] T048 [P] Update `specs/002-ia-analytics/frontend-alignment.md`: status, G16 confirmed, and the §6 pending items (frontend confirmation of §3 including `sintetico`, Director confirmation of the calibration figures).
+- [X] T049 [P] Update `docs/architecture/roadmap.md` 002 section and `docs/architecture/overview.md` §6 if any module name differs from the plan; add `seed_demo_history` and `train_model` to the commands list in `CLAUDE.md`.
 - [ ] T050 Run quickstart Q1–Q5 on Docker Compose and record results (counts, rates, ROC AUC, timings) in `specs/002-ia-analytics/quickstart.md`.
 - [ ] T051 Run all quality gates from `CLAUDE.md` (ruff check, ruff format --check, pytest with coverage ≥ 80 % for `apps/*`, `makemigrations --check`, `spectacular --validate --fail-on-warn`, `check --deploy`) and fix any failure.
 - [ ] T052 Q6 end-to-end with the frontend (SC-001): point the portal at the backend, check dashboard, prospect list and "IA y Analítica" with no console errors; record the result. Needs the frontend team or a local frontend checkout.

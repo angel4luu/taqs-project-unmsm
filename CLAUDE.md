@@ -126,6 +126,8 @@ exact contract is in `specs/001-frontend-integration-api/frontend-alignment.md` 
 cp .env.example .env                 # local-only values, never commit .env
 docker compose up --build -d
 docker compose exec web python manage.py seed_demo_data      # demo users and ~60 leads
+docker compose exec web python manage.py seed_demo_history   # 3 synthetic past cycles (demo only)
+docker compose exec web python manage.py train_model         # train + publish (--dry-run to preview)
 docker compose exec web python manage.py createsuperuser     # for /gestion/
 docker compose restart web           # after pulling or editing code: gunicorn does not reload
 
