@@ -124,6 +124,9 @@ class Lead(TimeStampedModel):
     follow_up_at = models.DateTimeField("próximo seguimiento", null=True, blank=True)
     possible_duplicate = models.BooleanField("posible duplicado", default=False)
     confirmation_sent_at = models.DateTimeField("confirmación enviada el", null=True, blank=True)
+    confirmation_requested_at = models.DateTimeField(
+        "confirmación solicitada el", null=True, blank=True
+    )
 
     class Meta:
         verbose_name = "interés"

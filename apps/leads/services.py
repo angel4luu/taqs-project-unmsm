@@ -39,6 +39,7 @@ from apps.leads.domain import (
 from apps.leads.models import FollowUpNote, Lead, Prospect, StageTransition
 from apps.leads.normalization import normalize_email, normalize_phone
 from apps.leads.selectors import find_open_lead, find_prospect_by_email, find_prospect_by_phone
+from apps.leads.signals import lead_registered
 
 # A violation of one of these means a concurrent request stored the same person or lead first.
 DEDUP_CONSTRAINTS = {
@@ -131,13 +132,18 @@ def _register(data: Mapping, source: str, actor) -> RegistrationResult:
         _add_system_note(open_lead, REREGISTERED[source])
         open_lead.last_activity_at = timezone.now()
         open_lead.possible_duplicate = open_lead.possible_duplicate or split_match
+        update_fields = ["last_activity_at", "possible_duplicate", "updated_at"]
+        if source == ConsentSource.WEB_FORM and open_lead.confirmation_sent_at is None:
+            open_lead.confirmation_requested_at = timezone.now()
+            update_fields.append("confirmation_requested_at")
         # Only these fields, so a concurrent stage change is never overwritten.
-        open_lead.save(update_fields=["last_activity_at", "possible_duplicate", "updated_at"])
+        open_lead.save(update_fields=update_fields)
         result = RegistrationResult(open_lead, created=False)
 
     if prospect.promo_opt_in != promo_opt_in:
         # Consent data is never overwritten from a registration; staff see the difference.
         _add_system_note(result.lead, OPT_IN_DIFFERS.format(answer="sí" if promo_opt_in else "no"))
+    lead_registered.send(sender=Lead, lead=result.lead, created=result.created, source=source)
     return result
 
 
@@ -171,6 +177,7 @@ def _create_lead(data, prospect, program, cycle, source, actor, possible_duplica
         "utm_medium": data.get("utm_medium") or "",
         "utm_campaign": data.get("utm_campaign") or "",
         "created_via": CreatedVia(source),
+        "confirmation_requested_at": (timezone.now() if source == ConsentSource.WEB_FORM else None),
         "created_by": actor,
         "last_activity_at": timezone.now(),
         "possible_duplicate": possible_duplicate,
@@ -200,6 +207,74 @@ def _insert_with_public_id(fields: dict) -> Lead:
 def _violated_constraint(error: IntegrityError) -> str:
     diagnostics = getattr(error.__cause__, "diag", None)
     return getattr(diagnostics, "constraint_name", None) or ""
+
+
+@transaction.atomic
+def backdate_lead(public_id: str, created_at, first_response: datetime.timedelta) -> Lead:
+    """Spread a newly seeded demo lead's history over a realistic past interval."""
+    if not settings.DEMO_DATA_ALLOWED:
+        raise ValidationError("El cambio de fechas solo está permitido para datos de prueba.")
+    lead = _lock_lead(public_id)
+    now = timezone.now()
+    if now - lead.created_at > datetime.timedelta(hours=1):
+        raise ValidationError("Solo se puede ajustar un interés recién creado.")
+    if (
+        timezone.is_naive(created_at)
+        or created_at >= lead.created_at
+        or not isinstance(first_response, datetime.timedelta)
+        or first_response <= datetime.timedelta(0)
+        or created_at + first_response >= now
+    ):
+        raise ValidationError("Las fechas de prueba deben estar en orden y antes de hoy.")
+
+    transitions = list(lead.transitions.order_by("created_at", "pk"))
+    notes = list(lead.notes.order_by("created_at", "pk"))
+    events = sorted(
+        [(item.created_at, "transition", item) for item in transitions]
+        + [(item.created_at, "note", item) for item in notes],
+        key=lambda row: (row[0], 0 if row[1] == "transition" else 1, str(row[2].pk)),
+    )
+    contact_index = next(
+        (
+            index
+            for index, (_, kind, item) in enumerate(events)
+            if (kind == "transition" and item.from_stage == Stage.NEW)
+            or (kind == "note" and item.kind in CONTACT_NOTE_KINDS and not item.is_system)
+        ),
+        None,
+    )
+    if contact_index is not None:
+        after_count = len(events) - contact_index - 1
+        after_step = min(
+            datetime.timedelta(minutes=1),
+            (now - created_at - first_response) / (after_count + 1),
+        )
+    else:
+        after_step = min(datetime.timedelta(hours=1), (now - created_at) / (len(events) + 1))
+
+    moved = []
+    for index, (_, kind, item) in enumerate(events):
+        if index == 0:
+            at = created_at
+        elif contact_index is None:
+            at = created_at + after_step * index
+        elif index <= contact_index:
+            at = created_at + first_response * index / contact_index
+        else:
+            at = created_at + first_response + after_step * (index - contact_index)
+        model = StageTransition if kind == "transition" else FollowUpNote
+        model.objects.filter(pk=item.pk).update(created_at=at)
+        moved.append(at)
+
+    Lead.objects.filter(pk=lead.pk).update(
+        created_at=created_at,
+        # A web request moves with the creation, so seeding leaves no confirmation to retry.
+        confirmation_requested_at=created_at if lead.confirmation_requested_at else None,
+        first_contacted_at=(created_at + first_response) if contact_index is not None else None,
+        last_activity_at=max(moved, default=created_at),
+    )
+    lead.refresh_from_db()
+    return lead
 
 
 def _add_system_note(lead: Lead, body: str) -> FollowUpNote:

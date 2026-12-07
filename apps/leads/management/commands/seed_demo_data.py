@@ -4,6 +4,7 @@ Everything goes through the services, so history stays consistent. Run it again 
 nothing: the demo users are the marker.
 """
 
+import math
 import random
 from datetime import timedelta
 
@@ -25,7 +26,7 @@ from apps.leads.domain import (
     NoteKind,
     Stage,
 )
-from apps.leads.services import add_note, change_stage, register_lead, set_follow_up
+from apps.leads.services import add_note, backdate_lead, change_stage, register_lead, set_follow_up
 
 DIRECTOR_EMAIL = "director@posgrado.demo"
 PERSONAL_EMAIL = "personal@posgrado.demo"
@@ -149,6 +150,18 @@ class Command(BaseCommand):
             lead = self._register(rng, number, channel, programs, personal)
             self._log_contact(rng, lead, stage, personal)
             self._walk(rng, lead, stage, personal, reasons[number % len(reasons)])
+            if stage == Stage.NEW and number % 3 != 0:
+                age_days = rng.uniform(0.5, 1.8)
+            else:
+                age_days = rng.uniform(4, 21)
+            first_response_hours = min(
+                rng.lognormvariate(math.log(24), 0.5), age_days * 24 * 0.65, 72
+            )
+            backdate_lead(
+                lead.public_id,
+                timezone.now() - timedelta(days=age_days),
+                timedelta(hours=first_response_hours),
+            )
             self._schedule(rng, number, lead, stage, personal)
         return len(targets)
 
