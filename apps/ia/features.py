@@ -23,6 +23,32 @@ FEATURES = (
 )
 
 WINDOW_DAYS = 14
+
+# Spanish labels for the model card's `importancia` (copied from the frontend's `modelo.json`).
+LABELS = {
+    "canal_facebook": "Llegó por Facebook",
+    "canal_instagram": "Llegó por Instagram",
+    "canal_linkedin": "Llegó por LinkedIn",
+    "canal_tiktok": "Llegó por TikTok",
+    "canal_whatsapp": "Llegó por WhatsApp",
+    "canal_web": "Llegó por la web",
+    "canal_referral": "Llegó por un referido",
+    "programa_mgti": "Interés en Gestión de TI",
+    "programa_msw": "Interés en Ing. de Software",
+    "programa_mia": "Interés en IA",
+    "programa_madi": "Interés en Analítica de Datos",
+    "programa_mcs": "Interés en Ciberseguridad",
+    "programa_dis": "Interés en Doctorado Ing. Sistemas",
+    "programa_ddt": "Interés en Doctorado Deep Tech",
+    "programa_orientacion": "Interés en solo orientación",
+    "medio_whatsapp": "Prefiere WhatsApp",
+    "medio_email": "Prefiere correo",
+    "medio_phone": "Prefiere llamada",
+    "dejo_mensaje": "Dejó un mensaje con su consulta",
+    "acepta_promociones": "Aceptó recibir novedades",
+    "log_horas_primera_respuesta": "Tiempo hasta la primera respuesta",
+    "contactos_14d": "Conversaciones en los primeros 14 días",
+}
 WINDOW_HOURS = WINDOW_DAYS * 24
 CATEGORY_PREFIXES = ("canal_", "programa_", "medio_")
 

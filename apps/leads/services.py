@@ -1,5 +1,6 @@
 """Writes and business rules for prospects and leads. Views, commands and the admin call these."""
 
+import datetime
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -9,7 +10,7 @@ from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.utils import timezone
 
-from apps.catalog.models import Program
+from apps.catalog.models import AdmissionCycle, Program
 from apps.catalog.selectors import get_active_program, get_current_cycle
 from apps.core.exceptions import InvalidTransition
 from apps.leads.domain import (
@@ -306,3 +307,196 @@ def change_stage(public_id: str, to_stage: str, *, actor, loss_reason: str | Non
         actor_label=actor.display_name,
     )
     return lead
+
+
+# --- Historical leads (feature 002, research R7; reused by feature 004's Excel import) ---
+
+HISTORY_BAD_PATH = "Historial {n}: la secuencia de etapas no está permitida."
+HISTORY_BAD_REASON = (
+    "Historial {n}: el motivo de no conversión solo va (y es obligatorio) en No convertido."
+)
+HISTORY_BAD_DATES = (
+    "Historial {n}: las fechas deben ser crecientes y no anteriores a la fecha de registro."
+)
+HISTORY_NO_CONSENT = "Historial {n}: falta el consentimiento."
+HISTORY_NO_CONTACT = "Historial {n}: falta un correo o un celular de contacto."
+HISTORY_BAD_PROGRAM = "Historial {n}: el programa no existe."
+
+
+@dataclass
+class HistoricalTransition:
+    to_stage: str
+    at: datetime.datetime
+    loss_reason: str | None = None
+
+
+@dataclass
+class HistoricalNote:
+    kind: str
+    at: datetime.datetime
+    body: str
+
+
+@dataclass
+class HistoricalLead:
+    """One prospect with one lead and its whole history, with the real dates."""
+
+    first_name: str
+    last_name: str
+    email: str | None
+    phone: str | None
+    consent_at: datetime.datetime | None
+    consent_text_version: str
+    consent_source: str
+    promo_opt_in: bool
+    program_code: str | None
+    cycle: AdmissionCycle
+    channel: str
+    preferred_contact: str
+    message: str
+    created_via: str
+    created_at: datetime.datetime
+    first_contacted_at: datetime.datetime | None
+    transitions: list[HistoricalTransition]
+    notes: list[HistoricalNote]
+
+
+def _strictly_increasing(start: datetime.datetime, times: list[datetime.datetime]) -> bool:
+    previous = None
+    for when in times:
+        if when < start or (previous is not None and when <= previous):
+            return False
+        previous = when
+    return True
+
+
+def _validate_history(n: int, record: HistoricalLead) -> None:
+    path = record.transitions
+    if not path or path[0].to_stage != Stage.NEW:
+        raise ValidationError(HISTORY_BAD_PATH.format(n=n))
+    for before, after in zip(path, path[1:], strict=False):
+        if after.to_stage not in TRANSITIONS[Stage(before.to_stage)]:
+            raise ValidationError(HISTORY_BAD_PATH.format(n=n))
+    for step in path:
+        lost = step.to_stage == Stage.LOST
+        if lost != (step.loss_reason is not None) or (
+            lost and step.loss_reason not in LossReason.values
+        ):
+            raise ValidationError(HISTORY_BAD_REASON.format(n=n))
+    start = record.created_at
+    first_ok = record.first_contacted_at is None or record.first_contacted_at >= start
+    if not (
+        first_ok
+        and _strictly_increasing(start, [t.at for t in path])
+        and _strictly_increasing(start, [note.at for note in record.notes])
+    ):
+        raise ValidationError(HISTORY_BAD_DATES.format(n=n))
+    if record.consent_at is None or not record.consent_text_version:
+        raise ValidationError(HISTORY_NO_CONSENT.format(n=n))
+    if not record.email and not record.phone:
+        raise ValidationError(HISTORY_NO_CONTACT.format(n=n))
+
+
+def _unique_public_ids(count: int) -> list[str]:
+    ids: set[str] = set()
+    while len(ids) < count:
+        candidates = {generate_public_id() for _ in range(count - len(ids))} - ids
+        taken = set(
+            Lead.objects.filter(public_id__in=candidates).values_list("public_id", flat=True)
+        )
+        ids |= candidates - taken
+    return list(ids)
+
+
+@transaction.atomic
+def insert_historical_leads(records: list[HistoricalLead]) -> list[Lead]:
+    """Inserts past leads with their real dates, all or nothing (research R7).
+
+    Every record is validated with the funnel rules first (allowed moves in order, loss reason
+    only on No convertido, consent, a contact, increasing dates), so no impossible history is
+    stored. `created_at` is `auto_now_add`, so the real dates are set right after the insert,
+    in the same transaction and only on the rows inserted here: rows that existed before are
+    never touched, and no stored history is ever changed.
+    """
+    for n, record in enumerate(records, start=1):
+        _validate_history(n, record)
+    codes = {r.program_code for r in records if r.program_code}
+    programs = {p.code: p for p in Program.objects.filter(code__in=codes)}
+    for n, record in enumerate(records, start=1):
+        if record.program_code and record.program_code not in programs:
+            raise ValidationError(HISTORY_BAD_PROGRAM.format(n=n))
+
+    prospects = Prospect.objects.bulk_create(
+        Prospect(
+            first_name=r.first_name,
+            last_name=r.last_name,
+            email_normalized=r.email,
+            phone_e164=r.phone,
+            consent_at=r.consent_at,
+            consent_text_version=r.consent_text_version,
+            consent_source=r.consent_source,
+            promo_opt_in=r.promo_opt_in,
+        )
+        for r in records
+    )
+    leads = Lead.objects.bulk_create(
+        Lead(
+            public_id=public_id,
+            prospect=prospect,
+            program=programs.get(r.program_code),
+            cycle=r.cycle,
+            stage=r.transitions[-1].to_stage,
+            loss_reason=r.transitions[-1].loss_reason,
+            channel=r.channel,
+            preferred_contact=r.preferred_contact,
+            message=r.message,
+            created_via=r.created_via,
+            first_contacted_at=r.first_contacted_at,
+            last_activity_at=max([r.created_at, *(t.at for t in r.transitions)]
+                                 + [note.at for note in r.notes]),
+        )
+        for r, prospect, public_id in zip(
+            records, prospects, _unique_public_ids(len(records)), strict=True
+        )
+    )  # fmt: skip
+    transitions, notes = [], []
+    for r, lead in zip(records, leads, strict=True):
+        label = CreatedVia(r.created_via).label
+        previous = None
+        for step in r.transitions:
+            transitions.append(
+                StageTransition(
+                    lead=lead,
+                    from_stage=previous,
+                    to_stage=step.to_stage,
+                    loss_reason=step.loss_reason,
+                    actor_label=label,
+                )
+            )
+            previous = step.to_stage
+        notes += [
+            FollowUpNote(lead=lead, kind=note.kind, body=note.body, author_label=label)
+            for note in r.notes
+        ]
+    StageTransition.objects.bulk_create(transitions)
+    FollowUpNote.objects.bulk_create(notes)
+
+    # The real dates, on the rows inserted above only.
+    for prospect, r in zip(prospects, records, strict=True):
+        prospect.created_at = r.created_at
+    for lead, r in zip(leads, records, strict=True):
+        lead.created_at = r.created_at
+    times = iter(t.at for r in records for t in r.transitions)
+    for transition in transitions:
+        transition.created_at = next(times)
+    note_times = iter(note.at for r in records for note in r.notes)
+    for note in notes:
+        note.created_at = next(note_times)
+    for model, rows in (
+        (Prospect, prospects),
+        (Lead, leads),
+        (StageTransition, transitions),
+        (FollowUpNote, notes),
+    ):
+        model.objects.bulk_update(rows, ["created_at"], batch_size=1000)  # fmt: skip
+    return leads

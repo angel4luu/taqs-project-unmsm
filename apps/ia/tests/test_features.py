@@ -139,3 +139,15 @@ LABELS = {"canal_web": "Llegó por la web", "contactos_14d": "Conversaciones", "
 )
 def test_factor_texts(name, val, expected):
     assert factor_text(name, val, LABELS) == expected
+
+
+def test_labels_match_the_frontend_model_file():
+    import json
+
+    from apps.ia.features import LABELS
+    from apps.ia.tests.conftest import FIXTURES
+
+    frontend = json.loads((FIXTURES / "model_labels.json").read_text(encoding="utf-8"))
+
+    assert LABELS == frontend
+    assert list(LABELS) == list(FEATURES)
