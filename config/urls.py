@@ -13,6 +13,7 @@ api_v1_patterns = [
     path("", include("apps.accounts.api.urls")),
     path("", include("apps.intake.api.urls")),
     path("", include("apps.leads.api.urls")),
+    path("", include("apps.ia.api.urls")),
 ]
 
 urlpatterns = [

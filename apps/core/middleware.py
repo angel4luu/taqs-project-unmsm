@@ -44,7 +44,9 @@ class BodySizeLimitMiddleware:
 
     @staticmethod
     def _too_large(request) -> bool:
-        limit = settings.DATA_UPLOAD_MAX_MEMORY_SIZE
+        # An exact path may have its own limit; every other `/api/` path keeps the default.
+        overrides = getattr(settings, "BODY_SIZE_LIMIT_OVERRIDES", {})
+        limit = overrides.get(request.path_info, settings.DATA_UPLOAD_MAX_MEMORY_SIZE)
         try:
             declared = int(request.META.get("CONTENT_LENGTH") or 0)
         except ValueError:

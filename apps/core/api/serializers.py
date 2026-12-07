@@ -13,6 +13,7 @@ ERROR_CODES = [
     "invalid_transition",
     "throttled",
     "server_error",
+    "service_unavailable",
 ]
 
 
@@ -36,6 +37,7 @@ _DESCRIPTIONS = {
     404: "Unknown lead or cycle",
     409: "Move not allowed from the current stage",
     429: "Too many requests (see the Retry-After header)",
+    503: "Temporarily unavailable; retry later",
 }
 
 

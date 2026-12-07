@@ -35,6 +35,8 @@ package = false
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# The standalone, stdlib-only localhost preview of feature 006 (retired by its T056a).
+extend-exclude = ["prototype"]
 
 [tool.ruff.lint]
 # pycodestyle, Pyflakes, isort, pyupgrade, flake8-bugbear, flake8-django

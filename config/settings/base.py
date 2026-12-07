@@ -1,6 +1,7 @@
 """Settings shared by every environment. Values come from environment variables (12-factor)."""
 
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import environ
@@ -31,6 +32,7 @@ INSTALLED_APPS = [
     "apps.catalog",
     "apps.leads",
     "apps.intake",
+    "apps.ia",
 ]
 
 MIDDLEWARE = [
@@ -102,6 +104,9 @@ STORAGES = {
 
 # Request body limit (R13).
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10240
+# Larger limits for specific `/api/` paths. A full legal assistant conversation (20 messages,
+# accented text) is about 42 KB, so the chat route alone allows 48 KiB (feature 006).
+BODY_SIZE_LIMIT_OVERRIDES = {"/api/v1/ia/chat/": 49152}
 
 REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
@@ -185,3 +190,21 @@ TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
 TURNSTILE_VERIFIER = env("TURNSTILE_VERIFIER", default="apps.intake.turnstile.verify")
 DEMO_DATA_ALLOWED = env.bool("DEMO_DATA_ALLOWED", default=False)
 DEMO_USER_PASSWORD = env("DEMO_USER_PASSWORD", default="")
+
+# Admission assistant (feature 006, ADR-0012). Gemini stays off unless BOTH flags are true:
+# ENABLED is the technical switch, APPROVED records the paid-project and privacy gate.
+GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
+ASSISTANT_GEMINI_ENABLED = env.bool("ASSISTANT_GEMINI_ENABLED", default=False)
+ASSISTANT_GEMINI_APPROVED = env.bool("ASSISTANT_GEMINI_APPROVED", default=False)
+ASSISTANT_GEMINI_MODEL = env("ASSISTANT_GEMINI_MODEL", default="gemini-3.5-flash-lite")
+ASSISTANT_GEMINI_TIMEOUT_SECONDS = env.float("ASSISTANT_GEMINI_TIMEOUT_SECONDS", default=8.0)
+ASSISTANT_GEMINI_MAX_OUTPUT_TOKENS = env.int("ASSISTANT_GEMINI_MAX_OUTPUT_TOKENS", default=400)
+# Shared by every Gemini model in a UTC month.
+ASSISTANT_MONTHLY_CAP_USD = Decimal(env("ASSISTANT_MONTHLY_CAP_USD", default="5.00"))
+# Conservative paid-tier prices per million tokens, used to reserve budget before a call.
+ASSISTANT_INPUT_USD_PER_MTOK = Decimal(env("ASSISTANT_INPUT_USD_PER_MTOK", default="0.50"))
+ASSISTANT_OUTPUT_USD_PER_MTOK = Decimal(env("ASSISTANT_OUTPUT_USD_PER_MTOK", default="2.00"))
+# Cycle codes whose dates come from demo seed data and must be labelled as demo dates.
+ASSISTANT_DEMO_CYCLE_CODES = env.list("ASSISTANT_DEMO_CYCLE_CODES", default=["2027-I"])
+# Dotted path of the provider factory; tests swap in a fake.
+ASSISTANT_PROVIDER = env("ASSISTANT_PROVIDER", default="apps.ia.providers.default_provider")

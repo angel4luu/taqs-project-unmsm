@@ -27,9 +27,9 @@
 **Purpose**: Connect feature 006 to feature 001's foundation, keeping Gemini disabled.
 
 - [X] T008 Verify feature 001 provides `apps/catalog/models.py`, `apps/core/exceptions.py`, `config/settings/base.py`, `config/urls.py`, PostgreSQL pytest configuration and the database cache; record any missing prerequisite in `specs/006-admission-assistant/quickstart.md` before implementing 006. **Result (re-run 2026-12-06):** foundation present on `main` after 001's PR #1; recorded in quickstart. T009–T057 unblocked.
-- [ ] T009 Create the Django `apps/ia/` app package and register it in `config/settings/base.py`; keep the app import boundary at `catalog` and `core`, with no `leads` import.
-- [ ] T010 [P] Add disabled-by-default `GEMINI_API_KEY`, `ASSISTANT_GEMINI_ENABLED`, `ASSISTANT_GEMINI_APPROVED`, `ASSISTANT_GEMINI_MODEL=gemini-3.5-flash-lite`, `ASSISTANT_DEMO_CYCLE_CODES=2027-I`, 8-second timeout, US$5 UTC-month cap and conservative token-price settings in `config/settings/base.py` and `.env.example`; both enable/approval flags must be true for real calls and no key may be committed.
-- [ ] T011 [P] Add the planned `ia` file layout (`models.py`, `selectors.py`, `services.py`, `faq.py`, `redaction.py`, `providers.py`, `throttles.py`, `admin.py`, `api/`, `tests/`) under `apps/ia/`, without application behavior.
+- [X] T009 Create the Django `apps/ia/` app package and register it in `config/settings/base.py`; keep the app import boundary at `catalog` and `core`, with no `leads` import.
+- [X] T010 [P] Add disabled-by-default `GEMINI_API_KEY`, `ASSISTANT_GEMINI_ENABLED`, `ASSISTANT_GEMINI_APPROVED`, `ASSISTANT_GEMINI_MODEL=gemini-3.5-flash-lite`, `ASSISTANT_DEMO_CYCLE_CODES=2027-I`, 8-second timeout, US$5 UTC-month cap and conservative token-price settings in `config/settings/base.py` and `.env.example`; both enable/approval flags must be true for real calls and no key may be committed.
+- [X] T011 [P] Add the planned `ia` file layout (`models.py`, `selectors.py`, `services.py`, `faq.py`, `redaction.py`, `providers.py`, `throttles.py`, `admin.py`, `api/`, `tests/`) under `apps/ia/`, without application behavior.
 
 **Checkpoint**: Django can load the empty app with provider calls disabled.
 
@@ -37,11 +37,11 @@
 
 **Purpose**: Wire the shared public route and test seams before user-story behavior.
 
-- [ ] T012 Add `apps/ia/api/urls.py` and a temporary disabled stub in `apps/ia/api/views.py`, then include `/api/v1/ia/chat/` in `config/urls.py` using the existing 001 Spanish error envelope and request-ID middleware; the project must still import before US1 implementation.
-- [ ] T013 [P] Add a replaceable Gemini adapter interface and deterministic fake in `apps/ia/providers.py` and `apps/ia/tests/fakes.py`; the real adapter must remain unreachable unless `ASSISTANT_GEMINI_ENABLED` and the paid-project release gate are explicitly satisfied.
-- [ ] T014 [P] Add `apps/ia/tests/conftest.py` fixtures for active/inactive programs, a current/no-current cycle, Director and staff accounts, approved/unapproved admission facts, and a fake Gemini response, reusing 001's `apps/accounts/tests/factories.py` and `apps/catalog/tests/factories.py` instead of new user or catalog factories; tests must use PostgreSQL and no live provider key.
-- [ ] T014a Raise 001's body-size limit for the chat route only: extend `BodySizeLimitMiddleware` in `apps/core/middleware.py` with a `BODY_SIZE_LIMIT_OVERRIDES` setting (`{"/api/v1/ia/chat/": 49152}` in `config/settings/base.py`), keeping 10,240 bytes for every other `/api/` path; add a test in `apps/core/tests/test_request_id.py` (where 001 tests the limit) for both paths and keep 001's tests green. Done here so long legal conversations work from US1 on.
-- [ ] T015 Add a generated-schema inclusion check for `specs/006-admission-assistant/contracts/openapi.yaml` in `tests/contract/test_assistant_schema.py`, following feature 001's `openapi-core` contract test pattern.
+- [X] T012 Add `apps/ia/api/urls.py` and a temporary disabled stub in `apps/ia/api/views.py`, then include `/api/v1/ia/chat/` in `config/urls.py` using the existing 001 Spanish error envelope and request-ID middleware; the project must still import before US1 implementation.
+- [X] T013 [P] Add a replaceable Gemini adapter interface and deterministic fake in `apps/ia/providers.py` and `apps/ia/tests/fakes.py`; the real adapter must remain unreachable unless `ASSISTANT_GEMINI_ENABLED` and the paid-project release gate are explicitly satisfied.
+- [X] T014 [P] Add `apps/ia/tests/conftest.py` fixtures for active/inactive programs, a current/no-current cycle, Director and staff accounts, approved/unapproved admission facts, and a fake Gemini response, reusing 001's `apps/accounts/tests/factories.py` and `apps/catalog/tests/factories.py` instead of new user or catalog factories; tests must use PostgreSQL and no live provider key. **Note:** the `admission_fact` fixture imports `AdmissionFact` lazily, so it works once T020 adds the model.
+- [X] T014a Raise 001's body-size limit for the chat route only: extend `BodySizeLimitMiddleware` in `apps/core/middleware.py` with a `BODY_SIZE_LIMIT_OVERRIDES` setting (`{"/api/v1/ia/chat/": 49152}` in `config/settings/base.py`), keeping 10,240 bytes for every other `/api/` path; add a test in `apps/core/tests/test_request_id.py` (where 001 tests the limit) for both paths and keep 001's tests green. Done here so long legal conversations work from US1 on.
+- [X] T015 Add a generated-schema inclusion check for `specs/006-admission-assistant/contracts/openapi.yaml` in `tests/contract/test_assistant_schema.py`, following feature 001's `openapi-core` contract test pattern. **Note:** adding `service_unavailable` (503) to the shared error codes also adds it to the 001 contract's `ErrorEnvelope` enum (an additive change).
 
 **Checkpoint**: The route skeleton and fake provider are available; story tests can be written. No live Gemini call is possible.
 
