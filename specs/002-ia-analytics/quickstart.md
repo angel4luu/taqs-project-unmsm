@@ -144,7 +144,7 @@ scikit-learn 1.9.1, image size 616 MB.
 | Q3 projection | after seeding: historical fraction 0.33 at 30.2 % of the calendar, 188 prospects expected at close |
 | Q4 predictions | 200 in 0.03 s; 62 leads keyed `PG-…`; 20 `postuló`, 8 `cerrado`, 34 open; ≤ 4 factors; closed leads without `provisional`; `abiertos == alta + media + baja`. A WhatsApp note changed the lead's factors on the next request |
 | Q5 access | anonymous 401 on all three; Director and Personal UPG 200 |
-| Q6 frontend | not run (T052) |
+| Q6 frontend | passed (T052): see below |
 
 **Observation, demo data**: `seed_demo_data` (001) creates the current cycle's leads at the
 moment it runs and logs their contacts right away. On a fresh seed every open lead is therefore
@@ -157,3 +157,34 @@ the demo looks flat until the leads age. Spreading the demo leads' dates over th
 (`apps/*`, migrations and tests excluded); `makemigrations --check` clean; `spectacular --validate
 --fail-on-warn` clean; `check --deploy` with production settings reports no issues once
 `ALLOWED_HOSTS` is set (W020 only when it is empty, as staging sets it).
+
+## End-to-end with the frontend (T052, 2026-12-07)
+
+The frontend's `main` (`SebastianAyala201/posgrado-fisi-crm` at `577713f`) ran with `next dev`,
+`NEXT_PUBLIC_API_URL=http://localhost:8000`, against `runserver` with the data from Q2–Q3
+(`seed_demo_data`, `seed_demo_history`, `train_model`), driven in a real browser (Playwright).
+The frontend has no Turnstile widget yet, so for this run only `registroAApi` sent a placeholder
+`turnstile_token` and the backend used `FakeVerifier`. Without a token the backend answers 400, as
+designed: the widget is the frontend's one pending change.
+
+| Area | Checked | Result |
+|---|---|---|
+| 001 public form | registration with program, LinkedIn channel, message, consent | 201, "¡Gracias…" with the `PG-…` code |
+| 006 public assistant | suggested question (dates) and a free question (cost) | 200, FAQ answers; no invented price; Gemini off |
+| 001 login | wrong password, then Director and Personal UPG | "Usuario o contraseña incorrectos"; both roles enter |
+| 001 dashboard | KPIs, funnel, weekly chart, channels, loss reasons, per program, reminders | renders from the API (63 leads) |
+| 001 list and detail | new lead with its program, channel, stage and probability; WhatsApp note; Nuevo → Contactado; reminder date | 201 / 200 / 200; history shows actor; factors refresh after the note |
+| 001 Kanban | Contactado → No convertido | reason dialog required; 200; database: `lost`, `schedule`, 3 transitions |
+| 002 IA y Analítica | projection, per-cycle conversion, call list, model card, confusion matrix, ROC, comparison, importance | all from `/ia/predictions/`, `/ia/model/`, `/reports/overview/`; no console errors |
+| 002 no model | model deactivated | 503 shown as "El modelo de predicción aún no está disponible."; overview still renders |
+
+The only console messages were the expected failed responses (401 on a wrong password, 503 with no
+model) and a Next.js notice about `scroll-behavior: smooth`.
+
+Notes for the frontend team:
+
+- A lead that nobody has contacted yet shows "Respondido en menos de 1 h": `modelo.ts` uses the time
+  elapsed so far as its first-response time (the backend mirrors it for parity). Suggested wording for
+  a lead with no first contact: "Aún sin primera respuesta".
+- With no model, "Postulantes proyectados" stays on "calculando…"; a dash or "sin modelo" would read better.
+- The fresh demo seed makes every open lead provisional at 25 % (see the observation above).

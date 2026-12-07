@@ -134,7 +134,7 @@ Research ids (R1–R11) point to `research.md`; DM § to `data-model.md`.
 - [X] T049 [P] Update `docs/architecture/roadmap.md` 002 section and `docs/architecture/overview.md` §6 if any module name differs from the plan; add `seed_demo_history` and `train_model` to the commands list in `CLAUDE.md`.
 - [X] T050 Run quickstart Q1–Q5 on Docker Compose and record results (counts, rates, ROC AUC, timings) in `specs/002-ia-analytics/quickstart.md`.
 - [X] T051 Run all quality gates from `CLAUDE.md` (ruff check, ruff format --check, pytest with coverage ≥ 80 % for `apps/*`, `makemigrations --check`, `spectacular --validate --fail-on-warn`, `check --deploy`) and fix any failure.
-- [ ] T052 Q6 end-to-end with the frontend (SC-001): point the portal at the backend, check dashboard, prospect list and "IA y Analítica" with no console errors; record the result. Needs the frontend team or a local frontend checkout.
+- [X] T052 Q6 end-to-end with the frontend (SC-001): point the portal at the backend, check dashboard, prospect list and "IA y Analítica" with no console errors; record the result. Needs the frontend team or a local frontend checkout.
 
 ## Dependencies & Execution Order
 
