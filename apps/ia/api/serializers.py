@@ -137,3 +137,75 @@ class PredictionsSerializer(serializers.Serializer):
     leads = serializers.DictField(
         child=PredictionSerializer(), help_text="Por identificador del interesado (PG-XXXXXX)."
     )
+
+
+class DataSetSerializer(serializers.Serializer):
+    procesos = serializers.ListField(child=serializers.CharField())
+    n = serializers.IntegerField()
+    tasa_postulacion = serializers.FloatField()
+
+
+class DataSerializer(serializers.Serializer):
+    entrenamiento = DataSetSerializer()
+    prueba = DataSetSerializer()
+    origen = serializers.CharField(help_text="Datos reales de la UPG o sintéticos calibrados")
+
+
+class ConfusionMatrixSerializer(serializers.Serializer):
+    vn = serializers.IntegerField()
+    fp = serializers.IntegerField()
+    fn = serializers.IntegerField()
+    vp = serializers.IntegerField()
+
+
+class MetricsSerializer(serializers.Serializer):
+    accuracy = serializers.FloatField()
+    precision = serializers.FloatField()
+    recall = serializers.FloatField()
+    f1 = serializers.FloatField()
+    roc_auc = serializers.FloatField()
+    matriz_confusion = ConfusionMatrixSerializer()
+
+
+class ComparisonSerializer(serializers.Serializer):
+    modelo = serializers.CharField()
+    elegido = serializers.BooleanField()
+    accuracy = serializers.FloatField()
+    precision = serializers.FloatField()
+    recall = serializers.FloatField()
+    f1 = serializers.FloatField()
+    roc_auc = serializers.FloatField()
+
+
+class RocPointSerializer(serializers.Serializer):
+    fpr = serializers.FloatField()
+    tpr = serializers.FloatField()
+
+
+class ImportanceSerializer(serializers.Serializer):
+    variable = serializers.CharField()
+    etiqueta = serializers.CharField()
+    peso = serializers.FloatField()
+
+
+class ParametersSerializer(serializers.Serializer):
+    variables = serializers.ListField(child=serializers.CharField(), min_length=22, max_length=22)
+    media = serializers.ListField(child=serializers.FloatField())
+    desviacion = serializers.ListField(child=serializers.FloatField())
+    coeficientes = serializers.ListField(child=serializers.FloatField())
+    intercepto = serializers.FloatField()
+
+
+class ModelCardSerializer(serializers.Serializer):
+    version = serializers.CharField()
+    entrenado = serializers.DateTimeField()
+    algoritmo = serializers.CharField()
+    objetivo = serializers.CharField()
+    ventana_dias = serializers.IntegerField()
+    datos = DataSerializer()
+    umbral = serializers.FloatField(min_value=0, max_value=1)
+    metricas = MetricsSerializer()
+    comparacion = ComparisonSerializer(many=True)
+    curva_roc = RocPointSerializer(many=True, max_length=25)
+    importancia = ImportanceSerializer(many=True)
+    parametros = ParametersSerializer()

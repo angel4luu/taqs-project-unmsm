@@ -111,3 +111,11 @@ def test_error_codes_include_model_unavailable(generated):
     enum = resolve(generated, codes["code"])["enum"]
 
     assert "model_unavailable" in enum
+
+
+def test_model_card_operation_matches_the_contract(generated):
+    assert operation_differences(generated, "/api/v1/ia/model/") == []
+
+
+def test_overview_operation_matches_the_contract(generated):
+    assert operation_differences(generated, "/api/v1/reports/overview/") == []
