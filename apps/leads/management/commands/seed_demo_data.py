@@ -4,6 +4,7 @@ Everything goes through the services, so history stays consistent. Run it again 
 nothing: the demo users are the marker.
 """
 
+import math
 import random
 from datetime import timedelta
 
@@ -25,7 +26,7 @@ from apps.leads.domain import (
     NoteKind,
     Stage,
 )
-from apps.leads.services import add_note, change_stage, register_lead, set_follow_up
+from apps.leads.services import add_note, backdate_lead, change_stage, register_lead, set_follow_up
 
 DIRECTOR_EMAIL = "director@posgrado.demo"
 PERSONAL_EMAIL = "personal@posgrado.demo"
@@ -149,6 +150,18 @@ class Command(BaseCommand):
             lead = self._register(rng, number, channel, programs, personal)
             self._log_contact(rng, lead, stage, personal)
             self._walk(rng, lead, stage, personal, reasons[number % len(reasons)])
+            if stage == Stage.NEW and number % 3 != 0:
+                age_days = rng.uniform(0.5, 1.8)
+            else:
+                age_days = rng.uniform(4, 21)
+            first_response_hours = min(
+                rng.lognormvariate(math.log(24), 0.5), age_days * 24 * 0.65, 72
+            )
+            backdate_lead(
+                lead.public_id,
+                timezone.now() - timedelta(days=age_days),
+                timedelta(hours=first_response_hours),
+            )
             self._schedule(rng, number, lead, stage, personal)
         return len(targets)
 
@@ -199,10 +212,15 @@ class Command(BaseCommand):
             add_note(lead.public_id, NoteKind.NOTE, body, actor=personal)
 
     def _schedule(self, rng, number: int, lead, target: Stage, personal: User) -> None:
-        """A next follow-up date on most open leads; about one in four of them is overdue."""
+        """A next follow-up date on most open leads; about one in four of them is overdue.
+
+        Never before the lead was created (after backdating), so a fresh lead is not overdue.
+        """
         if target in CLOSED_STAGES or rng.random() < 0.3:
             return
         offset = timedelta(days=rng.randint(1, 14), hours=rng.randint(9, 17))
         today = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
         when = today - offset if number % 4 == 0 else today + offset
+        lead.refresh_from_db(fields=["created_at"])
+        when = max(when, lead.created_at + timedelta(hours=2))
         set_follow_up(lead.public_id, when, actor=personal)

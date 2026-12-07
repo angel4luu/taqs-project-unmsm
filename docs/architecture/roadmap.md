@@ -50,11 +50,15 @@ Delivered in reviewable increments.
 
 ## 003-notifications (Sprint 2–3)
 
+- **Status:** implemented locally; Render cron wiring belongs to 005.
 - Email adapter, `Lead.confirmation_sent_at`, and the **confirmation email** to web registrants
   (on_commit, with retry).
 - **Daily reminder digest**: unattended leads (> 48 h in `new`), stale leads, and follow-ups due
   or overdue.
 - `run_scheduled_jobs` command for the single Render cron job (ADR-0011).
+- For 005: set `render.yaml` cron to `*/15 * * * *` running
+  `python manage.py run_scheduled_jobs`; configure provider `EMAIL_URL` and a non-empty
+  `EMAIL_ALLOWED_RECIPIENTS` on staging before enabling real email delivery.
 - **Done when:** a local registration delivers a confirmation email to Mailpit, and running the
   scheduler command by hand sends the right digest once per day.
 

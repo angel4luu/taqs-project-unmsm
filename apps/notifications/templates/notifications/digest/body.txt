@@ -1,0 +1,10 @@
+{% autoescape off %}Hola, {{ display_name }}:
+
+Sin atender: {{ n_unattended }} · Seguimientos para hoy o vencidos: {{ n_follow_up }} · Sin actividad: {{ n_inactive }}
+
+{% for section in sections %}{{ section.title }}
+{% for row in section.rows %}{{ row.name }} · {{ row.program }} · {{ row.stage }} · {{ row.waiting }}
+{{ row.url }}
+{% endfor %}
+{% endfor %}Este resumen se envía de lunes a sábado desde las 08:00. Abrir el portal: {{ portal_url }}
+{% endautoescape %}

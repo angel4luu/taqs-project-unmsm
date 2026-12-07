@@ -1,6 +1,9 @@
 """`seed_demo_data`: demo users and about 60 leads (R17)."""
 
+from datetime import timedelta
+
 import pytest
+from django.core import mail
 from django.core.management import CommandError, call_command
 from django.utils import timezone
 
@@ -129,3 +132,30 @@ def test_running_twice_does_not_duplicate_anything(demo):
 
     assert (User.objects.count(), Prospect.objects.count(), Lead.objects.count(),
             StageTransition.objects.count(), FollowUpNote.objects.count()) == counts  # fmt: skip
+
+
+def test_demo_dates_feed_digest_without_sending_email(demo, django_capture_on_commit_callbacks):
+    from statistics import median
+
+    with django_capture_on_commit_callbacks(execute=True):
+        call_command("seed_demo_data")
+    now = timezone.now()
+    assert Lead.objects.filter(stage=Stage.NEW, created_at__lt=now - timedelta(hours=48)).exists()
+    assert (
+        Lead.objects.exclude(stage__in=CLOSED_STAGES)
+        .filter(last_activity_at__lt=now - timedelta(days=3))
+        .exists()
+    )
+    response_hours = [
+        (lead.first_contacted_at - lead.created_at).total_seconds() / 3600
+        for lead in Lead.objects.filter(first_contacted_at__isnull=False)
+    ]
+    assert 6 <= median(response_hours) <= 72
+    assert not mail.outbox
+
+
+def test_no_follow_up_date_before_the_lead_was_created(demo):
+    call_command("seed_demo_data")
+
+    for lead in Lead.objects.filter(follow_up_at__isnull=False):
+        assert lead.follow_up_at > lead.created_at, lead.public_id

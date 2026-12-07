@@ -245,13 +245,17 @@ Stale lead is **[validate]** defaults (configurable through settings or the admi
 | Open lead without activity (transition or note) | > 3 days, included in the reminder digest |
 | `last_activity_at` updated by | any transition or note |
 
-- The **reminder digest** is sent daily at 08:00 America/Lima from Monday to Saturday, to each
-  assigned staff member. Unassigned leads go to everyone in "Personal UPG".
+- The **reminder digest** is sent daily at or after 08:00 America/Lima from Monday to Saturday,
+  only to active "Personal UPG" members with an email address who do not hold the Director role.
+  Leads assigned to an ineligible user are treated as unassigned and go to every eligible member.
 - The **confirmation email** goes to the prospect after public registration. It contains the
   lead reference, the program's brochure link and the UPG contact details. It is sent only to
   prospects who registered through the web form, not to manual entries or imports.
-  `Lead.confirmation_sent_at` is set on success. While it is empty, the retry job tries again for
-  up to 24 hours after registration. Failures are logged without personal data.
+  `Lead.confirmation_requested_at` records the latest web registration requesting an unsent
+  confirmation, including re-registration of an older or originally staff-created lead.
+  `Lead.confirmation_sent_at` is set when delivery succeeds or is captured by the staging
+  allow-list. While it is empty, the scheduler retries for up to 24 hours after that request.
+  Failures are logged without personal data.
 
 ## 7. Roles and permissions
 
