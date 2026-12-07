@@ -59,7 +59,7 @@ No NEEDS CLARIFICATION items remain; the open design points are settled in
 
 | Rule | Design response | Status |
 |---|---|---|
-| I. API-first, OpenAPI is the contract, frontend client is the reference | Three `/api/v1/` routes in the frontend's shapes (`contracts/openapi.yaml`); generated schema checked by contract tests; Spanish names recorded as a documented exception in `api-guidelines.md` (G1). | Pass |
+| I. API-first, OpenAPI is the contract, frontend client is the reference | Three `/api/v1/` routes in the frontend's shapes (`contracts/openapi.yaml`); generated schema checked by contract tests; Spanish names follow ADR-0013 (proposed with this feature) and are listed as exceptions in `api-guidelines.md` (G1). | Pass |
 | I. Shared services; admin limited | Training, publishing and synthetic seeding are services called by commands; admin only shows a read-only model version list to superusers and Director view permission. No Kanban or report pages in the admin. | Pass |
 | I. Spanish error envelope | New `model_unavailable` (503) in the 001 envelope; added to `ERROR_CODES` and the 001 contract enum. | Pass |
 | II. Traceability, append-only history | 002 only reads leads for predictions and reports. The synthetic seed inserts history through a `leads` service that validates transitions and loss reasons, and only sets timestamps on rows it inserts in the same transaction ([R7](research.md#r7-synthetic-past-cycles-g8-fr-013)). Corrections excluded from "reached" ([R6](research.md#r6-applied-and-reached-a-stage-with-corrections)). | Pass |
@@ -74,8 +74,10 @@ No NEEDS CLARIFICATION items remain; the open design points are settled in
 
 **Post-design re-check (after Phase 1)**: Pass. The design adds no public endpoint, no broker
 and no datastore. The one new dependency is justified. The only change to 006 code is narrowing
-an import-scan test, and the runtime query-capture guarantee stays. No ADR is required: no
-Accepted ADR is contradicted. `api-guidelines.md` gets the G1 exception note in the same PR.
+an import-scan test, and the runtime query-capture guarantee stays. The Spanish field names deviate from
+the `api-guidelines.md` naming rule, so ADR-0013 records the decision (for 002 and the already
+merged 006 chat) and is accepted with this feature's PR; `api-guidelines.md` lists the exceptions.
+No Accepted ADR is contradicted.
 
 ## Project Structure
 
@@ -108,6 +110,7 @@ apps/
   ia/
     models.py                       # + ModelVersion
     features.py                     # 22-feature vector, factor texts, JS-style rounding (pure)
+    model_card.py                   # FEATURES-based card validation (pure, no lead imports)
     predictions.py                  # prediction_facts(), predict(), forecast()  (reads leads)
     training.py                     # dataset, fit LR / RF / baseline, metrics, card, validate_card
     selectors.py                    # + active_model()   (no lead imports)
@@ -135,7 +138,8 @@ config/
 tests/contract/
   test_ia_analytics_schema.py       # generated schema vs specs/002 contract
 pyproject.toml, uv.lock             # + scikit-learn
-docs/architecture/api-guidelines.md # + documented exception (G1)
+docs/architecture/api-guidelines.md # + documented exceptions (G1, ADR-0013)
+docs/adr/0013-spanish-field-names-for-frontend-owned-shapes.md
 specs/001-frontend-integration-api/contracts/openapi.yaml  # + model_unavailable in enum
 ```
 

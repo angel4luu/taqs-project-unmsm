@@ -155,16 +155,19 @@ Each item closes one question the Technical Context left open. References: `G…
   - Historical timestamps: `created_at` is `auto_now_add`, so the service inserts the rows and
     then sets `created_at` (and `first_contacted_at`) on exactly the rows it inserted, inside the
     same transaction, before commit. Rows that exist before the call are never touched, so the
-    append-only rule holds (no stored history is ever changed).
+    append-only rule holds (no stored history is ever changed). Each lead's transition and note
+    timestamps must be strictly increasing and not before the lead's `created_at`; the service
+    rejects records that break this, so "the next transition" (R6) is always well defined.
   - Origin marker: a new `CreatedVia.SYNTHETIC = "synthetic", "Datos sintéticos (demo)"` on
     each synthetic lead (field max length 10 fits). Training sets the card's `datos.origen` to
     "sintético calibrado con las cifras de la Unidad de Posgrado" when any training or test lead
     is synthetic, otherwise "datos reales de la Unidad de Posgrado". History rows get an extra
     boolean `sintetico` (R9).
-  - Calibration: a fixed random seed (default 2026, `--seed`); a hidden logistic model with
-    hand-set effects (contacts in 14 days and a fast first response raise the chance of applying;
-    "orientación" lowers it; referral raises it) whose intercept is tuned per cycle so the
-    application rates land within one point of 24.1 %, 26.2 % and 26.8 %; first response
+  - Calibration: a fixed random seed (default 2026, `--seed`); a hidden score with hand-set
+    effects (contacts in 14 days and a fast first response raise the chance of applying;
+    "orientación" lowers it; referral raises it) plus noise. The leads with the highest
+    scores, exactly `round(rate × n)` of them, become applicants, so the application rates
+    are 24.1 %, 26.2 % and 26.8 % up to rounding at any cycle size; first response
     log-normal with a median about 32 h; about 60 % of applicants admitted (149/241, 174/262,
     151/268 in `historico-demo.json`). Non-applicants end in LOST with a reason, so closed cycles
     have no open leads. Synthetic prospects use `@example.invalid` emails and fake phone numbers
@@ -246,7 +249,8 @@ Each item closes one question the Technical Context left open. References: `G…
   allows `ia → leads`). All lead access in 002 goes into three new modules: `predictions.py`
   (facts query, scoring, forecast), `training.py` (dataset and fit) and the `train_model`
   command. `selectors.py` and `services.py` only gain lead-free functions (`active_model()`,
-  `publish_model()`). The test keeps scanning every other module, so the assistant (`faq.py`,
+  `publish_model()`), and card validation lives in the lead-free `model_card.py`, so the
+  assistant modules do not load lead code even indirectly. The test keeps scanning every other module, so the assistant (`faq.py`,
   `providers.py`, `redaction.py`, `throttles.py`, `selectors.py`, `services.py`, `api/`) still
   never imports `apps.leads`, `apps.intake` or `apps.accounts`; a second assertion checks that
   the chat view module does not import the three new modules. The existing query-capture test

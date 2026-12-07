@@ -22,7 +22,7 @@ changes afterwards.
 | `created_at` | DateTimeField | `auto_now_add` |
 
 - Meta: `ordering = ["-trained_at"]`; verbose names in Spanish ("versión del modelo").
-- **Card validation** (`ia.training.validate_card`, test-first): all top-level keys present;
+- **Card validation** (`ia.model_card.validate_card`, lead-free, test-first): all top-level keys present;
   `parametros.variables` equals the 22 names in contract order; `media`, `desviacion` and
   `coeficientes` have 22 numbers each; every `desviacion` > 0 (a constant feature gets 1.0 so
   its contribution is 0); `ventana_dias == 14`; `0 ≤ umbral ≤ 1`; metrics within [0, 1];
