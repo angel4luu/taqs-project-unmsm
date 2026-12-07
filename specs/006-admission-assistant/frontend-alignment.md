@@ -78,7 +78,7 @@ This preview is not a public deployment or a replacement for the production back
 ## 6. Pending
 
 - [x] Spec Q1: privacy notice shown in the widget (A7).
-- [x] Constitution v1.2.0 amendment drafted (public assistant endpoint); 2 team approvals pending.
-- [x] ADR-0012 drafted for Gemini; team acceptance and account-specific transfer review pending.
+- [x] Constitution v1.2.0 amendment ratified 2026-12-06 (single approval by the project lead, recorded exception).
+- [x] ADR-0012 accepted 2026-12-06; account-specific privacy and transfer review (T052) pending before Gemini is enabled.
 - [ ] Director validates locally maintained admission facts and costs wording against official UPG sources before provider activation.
 - [ ] Send §3 and §5 to the frontend team.

@@ -1,15 +1,16 @@
 <!--
 Sync Impact Report
-- Version: 1.1.0 → 1.2.0 proposed (MINOR: one bounded public assistant endpoint)
+- Version: 1.1.0 → 1.2.0 (MINOR: one bounded public assistant endpoint)
 - Modified:
   - IV. Personal Data Protection: permits `/api/v1/ia/chat/` with rate, size, privacy and cost
     limits; registration alone requires a bot check; also lists staff sign-in and health checks
     as public (closes feature 001's recorded deviation D1)
   - Technology Stack › Auth: default permission is the staff role check (closes 001's D5)
   - Technology Stack › Auth: distinguishes registration from the assistant
-- Driven by: feature 006 and proposed ADR-0012
-- Follow-up: approval by at least two team members in the PR, account-specific privacy and
-  cross-border transfer review before Gemini is enabled
+- Driven by: feature 006 and ADR-0012 (accepted 2026-12-06)
+- Approval: ratified 2026-12-06 by Angela (project lead) with a single approval, waiving the two-approval rule in Governance for this amendment; recorded so the team can review or object
+- Follow-up: account-specific privacy and cross-border transfer review before Gemini is
+  enabled for visitors (feature 006 T052)
 -->
 # Posgrado FISI Admissions CRM — Backend Constitution
 
@@ -176,4 +177,7 @@ also easier for UPG and FISI IT to take over afterwards.
 - Runtime development guidance for AI agents lives in `CLAUDE.md` and MUST stay consistent
   with this document.
 
-**Version**: 1.2.0 (proposed; requires two team approvals) | **Ratified**: 2026-11-02 | **Last Amended**: pending approval
+**Version**: 1.2.0 | **Ratified**: 2026-11-02 | **Last Amended**: 2026-12-06
+
+*Amendment record (1.2.0)*: approved by Angela (project lead) alone, as a recorded exception to
+the two-approval rule above. The rule itself is unchanged and applies to later amendments.

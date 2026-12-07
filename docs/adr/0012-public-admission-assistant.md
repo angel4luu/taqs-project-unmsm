@@ -1,8 +1,12 @@
 # ADR-0012: Public admission assistant provider and data handling
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-06)
 - **Date:** 2026-11-30
 - **Deciders:** UPG/FISI project team; privacy and transfer review before provider activation
+- **Acceptance:** accepted 2026-12-06 by Angela (project lead) on behalf of the team, together
+  with constitution v1.2.0 (single approval, recorded as an exception). Acceptance covers the
+  design and the FAQ-only release. It does not clear the provider gate: Gemini stays disabled
+  for visitors until the paid-project, privacy and transfer review (feature 006 T052) is done.
 
 ## Context
 

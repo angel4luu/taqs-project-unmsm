@@ -77,10 +77,13 @@ Decisions are in [research.md](research.md).
 | I. Shared service layer and admin limited to catalog management | `ia.services` builds public knowledge and answers; Director edits `AdmissionFact` through admin. | Pass |
 | II. Lead traceability | Assistant never reads or writes `leads`; no effect on funnel records. | Pass |
 | III. Test-first rules, contract tests, PostgreSQL, coverage | Tasks must put tests before implementation for validation, throttle, redaction, cost and fallback; schema and integration tests run on PostgreSQL. | Pass |
-| IV. Public endpoint restriction and privacy | Proposed constitution v1.2.0 permits this one route with explicit limits. ADR-0012 records provider controls and a privacy gate. No external call before approvals. | Conditional release gate |
+| IV. Public endpoint restriction and privacy | Constitution v1.2.0 (ratified 2026-12-06) permits this one route with explicit limits. ADR-0012 records provider controls and a privacy gate. No external call before approvals. | Conditional release gate |
 | V. MVP simplicity and external adapter | Reuse database cache and standard HTTP client; no broker or extra datastore. Provider behind `ia.providers`. | Pass |
-| Architecture baseline and ADRs | `ia` app follows overview §6; frontend contract and 001 service patterns apply. ADR-0012 is proposed. | Pass |
+| Architecture baseline and ADRs | `ia` app follows overview §6; frontend contract and 001 service patterns apply. ADR-0012 accepted 2026-12-06. | Pass |
 | Quality/environment gates | `ruff`, PostgreSQL `pytest` + coverage, migration check, schema warnings; staging uses demo data only. | Pass |
+
+**Update 2026-12-06**: constitution v1.2.0 is ratified and ADR-0012 accepted, so the release gate
+below is cleared for the FAQ-only release; the provider gate (T052) remains.
 
 **Post-design re-check**: Design conforms to proposed constitution v1.2.0. Existing v1.1.0's
 public-endpoint rule remains a release blocker until the amendment gets two team approvals.
