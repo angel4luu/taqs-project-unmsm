@@ -64,13 +64,15 @@ Features are developed with Spec Kit skills, in order:
 - Staff API auth: JWT (simplejwt), one 8-hour access token with no refresh (demo-data MVP), sent
   in the `Authorization` header. Admin: Django sessions. Public API: anonymous, protected by
   Cloudflare Turnstile and DRF throttling (database cache).
-- Email through Django's email backend, behind the `notifications` adapter. Scheduled work runs
-  as management commands from one Render cron job (`run_scheduled_jobs`). **No Celery or Redis.**
+- Email through Django's email backend, behind the `notifications` adapter. Free demo staging
+  selects the Gmail API backend over HTTPS with `EMAIL_BACKEND`; local development uses Mailpit.
+  The staging scheduler runs manually from a team machine. **No Celery or Redis.**
 - Docker Compose for local development (`web`, `db`, `mailpit`); the frontend team uses it too.
   Turnstile uses test keys locally.
-- The MVP ends with **one Render staging deployment** (Docker web service + Render Postgres 16 +
-  cron job, `render.yaml`, region `virginia`) that holds **demo data only**. There is no production
-  environment in the MVP (ADR-0011).
+- The MVP ends with **one free Render staging deployment** (Docker web service + free Render
+  Postgres 16, `render.yaml`, region `virginia`) that holds **demo data only**. There is no cron
+  job on staging; run `run_scheduled_jobs` from a team machine using the database's external URL
+  (ADR-0014, Proposed). There is no production environment in the MVP (ADR-0011).
 - GitHub Actions runs CI on every PR. Render auto-deploys `main` after checks pass (set up in
   feature 005).
 - **The API contract is the frontend's existing client** (`src/lib/services/mapeo.ts` and
@@ -120,6 +122,11 @@ exact contract is in `specs/001-frontend-integration-api/frontend-alignment.md` 
 - Commits follow Conventional Commits.
 
 ## Commands
+
+Staging one-off commands (`createsuperuser`, demo seeds, training and scheduler) use the
+database's **external** URL from a team machine. Follow
+[the staging runbook](docs/operations/staging-runbook.md#commands-from-a-team-machine); never
+put staging secrets in this repository.
 
 ```bash
 # Setup and run (web :8000, db postgres:16, mailpit :8025)

@@ -173,8 +173,12 @@ over HTTPS, and no cron job.
 ## R11. Reset and tear-down
 
 - **Decision**:
-  - Reset (after the smoke test, or a bad demo): from the team machine (R6),
-    `python manage.py flush --noinput`, then R6's commands. Minutes, well under 1 hour (SC-003).
+  - Reset (after the smoke test, or a bad demo): from the team machine (R6), rebuild the
+    disposable `public` schema, rerun migrations and `createcachetable`, then R6's seed and
+    training commands. `manage.py flush` is unsuitable: it deletes groups and catalog rows
+    inserted by data migrations but leaves those migrations marked applied. The schema rebuild
+    was verified locally on PostgreSQL 16 during T030. Schedule a short maintenance window and
+    restart the web service afterwards (SC-003).
   - Tear-down after the training: delete the web service, database and environment group in the
     dashboard; delete the local env file. Recreating later is S1 again.
 - **Rationale**: demo data only and a lifetime of a few days: the free database's 30-day limit

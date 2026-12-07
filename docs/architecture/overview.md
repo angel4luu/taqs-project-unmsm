@@ -50,8 +50,8 @@ campaigns. **No scaling work beyond a single Render instance is justified.**
 
 - **Time:** 6 weeks, 3 Scrum sprints, 5 developers.
 - **Infrastructure:** the FISI datacenter is not available, so the system runs on **Render**,
-  where the frontend team already pointed its client (ADR-0011). Budget is minimal, so use free or
-  the smallest paid plans.
+  where the frontend team already pointed its client (ADR-0011). MVP staging uses the free plans
+  and holds demo data only (ADR-0014, Proposed).
 - **Stack:** Django + PostgreSQL (from the strategic proposal). See the constitution.
 - **Legal:** Ley N.º 29733 and its regulation (DS 016-2024-JUS).
 - **Organizational:** one staff member handles intake today. The UI must need almost no training.
@@ -93,29 +93,28 @@ flowchart TB
     fe["Public site + staff portal (frontend repo)<br/>Next.js static export · Vercel"]
     subgraph render["Render workspace (region: virginia) · render.yaml"]
       direction TB
-      api["Web service: <b>crm-backend-stg</b><br/>Docker · Django + DRF + Django admin<br/>gunicorn, WhiteNoise<br/>(start: migrate → gunicorn)"]
-      cron["Cron job: <b>crm-scheduler</b><br/>every 15 min · run_scheduled_jobs<br/>(same image)"]
-      db[("Render Postgres<br/><b>crm-stg</b> · PostgreSQL 16")]
+      api["Free web service: <b>crm-backend-stg</b><br/>Docker · Django + DRF + Django admin<br/>deploy checks → migrate → gunicorn"]
+      db[("Free Render Postgres<br/><b>crm-stg</b> · PostgreSQL 16")]
       env["Environment group +<br/>secret env vars"]
       logs["Render logs / metrics"]
     end
-    mail["Email provider"]
+    mail["Team Gmail account<br/>Gmail API over HTTPS"]
+    team["Team machine<br/>run_scheduled_jobs by hand"]
     ts["Cloudflare Turnstile"]
 
     fe -- "HTTPS JSON (public + Bearer JWT)" --> api
     api --> db
-    cron --> db
-    api -- "SMTP/API" --> mail
-    cron -- "SMTP/API" --> mail
+    api -- "HTTPS" --> mail
+    team -- "external DB URL" --> db
+    team -- "HTTPS digest" --> mail
     api -- "siteverify" --> ts
     env -. "env vars" .-> api
-    env -. "env vars" .-> cron
     api -- "JSON stdout" --> logs
-    cron -- "JSON stdout" --> logs
 ```
 
-A single Docker image serves both the web service and the cron job. There are no workers, brokers
-or caches beyond PostgreSQL ([ADR-0005](../adr/0005-scheduled-jobs-and-email.md)).
+A single Docker image serves the free web service. Staging has no cron job: a team machine runs
+the scheduler and other one-off commands against the external database URL. There are no workers,
+brokers or caches beyond PostgreSQL ([ADR-0014](../adr/0014-free-demo-staging.md), Proposed).
 
 ## 6. Building blocks (Django apps)
 
@@ -229,10 +228,10 @@ sequenceDiagram
 
 ### 7.3 Daily reminder digest
 
-The Render cron job `crm-scheduler` runs `manage.py run_scheduled_jobs` every 15 minutes (cron
-schedules are in UTC). It retries pending confirmations on each run. Once a day, at or after 08:00
-America/Lima (Mon–Sat), it sends the digest and records one `DigestDelivery` marker per recipient
-and day. The command selects leads needing attention (see
+On free staging, a team member runs `manage.py run_scheduled_jobs` manually from a machine using
+the database's external URL. Each run retries pending confirmations. A digest run at or after
+08:00 America/Lima (Mon–Sat), or with `--digest-now`, records one `DigestDelivery` marker per
+recipient and day. The command selects leads needing attention (see
 [domain-model.md §6](domain-model.md#6-follow-up-rules)). Assigned leads go to eligible "Personal
 UPG" staff; unassigned or ineligible assignments go to every eligible member. `--dry-run`
 previews counts without writes, and `--digest-now` runs today's digest outside the schedule.
@@ -248,8 +247,8 @@ release feature. Production is out of MVP scope.
 flowchart LR
     dev["Developer / frontend team"] -- "docker compose up" --> local["local<br/>web + postgres + mailpit"]
     dev -- "PR" --> gh["GitHub"]
-    gh -- "Actions (every PR):<br/>lint, test, migrations check,<br/>schema check, check --deploy" --> gh
-    gh -- "merge to main, checks green<br/>(Render auto-deploy)" --> stg["Render staging<br/>web service + Postgres + cron<br/>demo data"]
+    gh -- "Actions (PR and main push):<br/>lint, test, migrations check,<br/>schema check, check --deploy" --> gh
+    gh -- "merge to main, checks green<br/>(Render auto-deploy)" --> stg["Free Render staging<br/>web service + Postgres<br/>demo data"]
     fegh["Frontend repo"] -- "Vercel Git integration" --> vercel["Vercel<br/>public site + portal (Next.js)"]
     vercel -. "browser calls<br/>HTTPS/JSON" .-> stg
 ```
@@ -258,7 +257,7 @@ flowchart LR
 |---|---|---|---|
 | local | Docker Compose: `web` (Django), `db` (PostgreSQL 16), `mailpit` (local inbox) | seed/demo data from a `seed_demo_data` command | Sprints 1–3, used by backend **and frontend** developers |
 | CI | GitHub Actions + PostgreSQL service container | ephemeral | every PR from feature 001 |
-| staging | Render web service `crm-backend-stg` + Render Postgres `crm-stg` + cron `crm-scheduler` | **demo data only** (no real prospects) | deployed in the staging release feature, then on every merge to `main` |
+| staging | Free Render web service `crm-backend-stg` + free Postgres `crm-stg`; no cron | **demo data only** (no real prospects) | deployed in the staging release feature, then on every merge to `main` |
 | prod | — | — | **out of MVP scope.** A later feature adds it before any real use ([§10](#10-risks-and-technical-debt)) |
 
 **Local stand-ins for hosted services**
@@ -268,7 +267,7 @@ flowchart LR
 | Render Postgres | `db` container (same PostgreSQL major version) |
 | Email provider | `mailpit` container (SMTP + web inbox at `localhost:8025`) |
 | Cloudflare Turnstile | Cloudflare's official **test keys**, which always pass, so the full verification path runs |
-| Render cron job | Run the commands by hand: `manage.py run_scheduled_jobs` (or each command alone) |
+| Manual scheduler | Run `manage.py run_scheduled_jobs` from a team machine against the database's external URL |
 | Render secret env vars | `.env` file (copied from `.env.example`, never committed) |
 
 The local setup MUST stay as close to the Render service as possible: the same Dockerfile and
@@ -277,20 +276,20 @@ reduces surprises at the final deploy.
 
 **Staging (MVP end)**
 
-- **Blueprint:** `render.yaml` declares the web service, the database, the cron job and the
+- **Blueprint:** `render.yaml` declares the free web service, the free database and the
   environment group. Secrets are `sync: false` and are entered in the Render dashboard.
 - **Region:** `virginia`, for every service and the database. Render has no South American
   region, and a region cannot be changed later.
 - **Plans:**
   - free web service (spins down after 15 min idle, about 1 min to wake)
-  - free Postgres for the rehearsal, which expires 30 days after creation and has no backups.
-    Upgrade it to the smallest paid plan if the demo outlives that, or reseed with
-    `seed_demo_data`.
-  - the cron job has no free tier (minimum $1 per month)
+  - free Postgres for the short demo, which expires 30 days after creation and has no backups;
+    reseed with `seed_demo_data` if needed
+  - no cron job; digest and retries are run manually from a team machine
 - **Deploy steps:** Render auto-deploys `main` after GitHub checks pass. The start command runs
   `migrate --noinput` and then gunicorn, because the pre-deploy command needs a paid plan.
   Render's health check uses `/health/ready`.
-- **Email:** a real provider with a sandbox or allow-list, so demo emails reach only team inboxes.
+- **Email:** Gmail API over HTTPS, selected with `EMAIL_BACKEND`; a non-empty allow-list limits
+  delivery to approved inboxes. Local development keeps Mailpit.
 - **Static files:** WhiteNoise serves the admin's static files from the container. There are no
   user uploads in the MVP; program brochures are URLs.
 - **Domain:** the default `onrender.com` URL unless a domain is provided (OQ-2). CORS and
@@ -299,11 +298,14 @@ reduces surprises at the final deploy.
   The browser calls the API on Render directly over HTTPS/JSON
   (`NEXT_PUBLIC_API_URL`). CORS allows the Vercel production URL, and the **Vercel preview
   deployments** through `CORS_ALLOWED_ORIGIN_REGEXES` limited to the team's Vercel project.
-  Turnstile's allowed hostnames include the same domains.
+  The Turnstile widget is registered for the production hostname; previews can use the portal
+  but cannot submit the public registration form.
 - **Data residency:** the data is hosted in the USA. Acceptable for demo data. Before real use,
   the production feature must address cross-border transfer under Ley 29733.
 
-Details: [ADR-0011](../adr/0011-hosting-render.md).
+Details: [ADR-0011](../adr/0011-hosting-render.md),
+[ADR-0014](../adr/0014-free-demo-staging.md) (Proposed), and the
+[staging runbook](../operations/staging-runbook.md).
 
 ## 9. Cross-cutting concepts
 
@@ -328,11 +330,11 @@ Details: [ADR-0011](../adr/0011-hosting-render.md).
 | Contract drift between the portal and the API | OpenAPI contract reviewed by the frontend team before implementation. Contract tests on every endpoint. Mapping register in `specs/001-*/frontend-alignment.md`. |
 | Bearer tokens in browser storage (XSS), 8-hour lifetime | Demo-only data on staging, strict CSP on the frontend, immediate effect of user deactivation. Production needs short tokens + refresh or HttpOnly cookies (ADR-0010). |
 | Prospects keep using WhatsApp, so staff must type them in by hand | The portal's "Registrar" quick-add, backed by the manual-entry API. The channel field is required so reports stay honest. |
-| Email deliverability (spam folder) | Use a provider with SPF/DKIM on an institutional domain. Log every send. |
+| Email deliverability (spam folder) | Demo staging uses the team Gmail account through the Gmail API and an allow-list. Verify inbox receipt during rehearsal; an institutional sender remains a production decision. |
 | Scope creep in 6 weeks | Roadmap with explicit "deferred" items. Constitution principle V. |
 | Excel history has inconsistent formats | Import command with dry-run report, idempotent upserts, and rows that fail to import listed in a report. |
 | **Hosting problems found only at the final deploy** (database URL and SSL, static files, env/secrets, Turnstile domains, email, cold starts) | Docker setup and start command identical to Render's, `check --deploy` in CI from 001, and a **deploy rehearsal on day 1 of Sprint 3** so there is time to fix problems. |
-| Free Render Postgres expires after 30 days and has no backups | Reseed with `seed_demo_data`, or upgrade to the smallest paid plan before the final demo. |
+| Free Render Postgres expires after 30 days and has no backups | Keep staging short-lived and rebuild the disposable demo database from migrations and seed commands if needed. |
 | **Staging used with real data by mistake** | Staging is demo-only. Real use requires a prod feature with backups/PITR, real email domain, monitoring/alerts, a retention process and consent text approved by the Director. A banner in the admin header says "Entorno de demostración". |
 
 ## 11. Open questions
@@ -341,8 +343,8 @@ Tracked here until resolved; each resolution updates the relevant doc or ADR.
 
 | # | Question | Proposed default | Owner |
 |---|---|---|---|
-| OQ-1 | Which email provider and sender domain (for example `posgrado.fisi@unmsm.edu.pe`)? | Google Workspace SMTP relay if UPG has it; otherwise Brevo free tier | Director / TI |
-| OQ-2 | Domain for the staging API and admin? | The default `onrender.com` URL for the MVP | TI |
+| OQ-1 | Staging email provider and sender? | Resolved for demo staging: team Gmail account via Gmail API over HTTPS, restricted by allow-list (ADR-0014, Proposed). Institutional production sender remains a future decision | Director / TI |
+| OQ-2 | Domain for the staging API and admin? | Resolved for demo staging: Render's default `onrender.com` URL | TI |
 | OQ-3 | Who pays for and owns the Render workspace after the course? | Team workspace during the course, then handed over to FISI TI | Director |
 | OQ-4 | Data retention period for prospects who never applied? | 2 years after the last activity, then anonymize | Director |
 | OQ-5 | Columns and sample of the 2025 Excel file | Needed before planning the Excel import feature (004) | UPG staff |
