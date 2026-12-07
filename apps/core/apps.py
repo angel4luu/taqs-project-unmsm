@@ -6,4 +6,4 @@ class CoreConfig(AppConfig):
     label = "core"
 
     def ready(self):
-        from apps.core import schema  # noqa: F401  (registers the schema extensions)
+        from apps.core import checks, schema  # noqa: F401  (registers deploy checks and schema extensions)

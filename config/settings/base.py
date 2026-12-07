@@ -61,7 +61,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -194,10 +194,17 @@ PLACEHOLDER_EMAIL_DOMAIN = env("PLACEHOLDER_EMAIL_DOMAIN", default="sin-correo.l
 TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
 TURNSTILE_VERIFIER = env("TURNSTILE_VERIFIER", default="apps.intake.turnstile.verify")
 DEMO_DATA_ALLOWED = env.bool("DEMO_DATA_ALLOWED", default=False)
+# Shows the "Entorno de demostración" banner in the admin (feature 005).
+DEMO_ENVIRONMENT = env.bool("DEMO_ENVIRONMENT", default=False)
 DEMO_USER_PASSWORD = env("DEMO_USER_PASSWORD", default="")
 
 # Outbound notifications (feature 003). The local and test settings override the backend.
 vars().update(env.email_url("EMAIL_URL", default="consolemail://"))
+# An explicit backend wins over EMAIL_URL. Staging uses the Gmail API backend (ADR-0014).
+EMAIL_BACKEND = env("EMAIL_BACKEND", default=EMAIL_BACKEND)  # noqa: F821
+GMAIL_API_CLIENT_ID = env("GMAIL_API_CLIENT_ID", default="")
+GMAIL_API_CLIENT_SECRET = env("GMAIL_API_CLIENT_SECRET", default="")
+GMAIL_API_REFRESH_TOKEN = env("GMAIL_API_REFRESH_TOKEN", default="")
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=5)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Posgrado FISI <admision@posgrado.demo>")
 NOTIFICATIONS_REPLY_TO = env("NOTIFICATIONS_REPLY_TO", default="admision@posgrado.demo")
