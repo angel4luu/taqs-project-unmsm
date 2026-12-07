@@ -116,3 +116,5 @@ An environment with a paid plan can add one `cron` service using the same image,
 | Date | Step | Result | Follow-up |
 |---|---|---|---|
 | 2026-12-07 | Google Cloud setup; direct Gmail API test send | HTTP 200 | Refresh token issued this date; renew before its 7-day expiry. |
+| 2026-12-07 | Blueprint created; first deploy | Failed: `DJANGO_SECRET_KEY` missing, because Render ignores `sync: false` inside env groups | Secrets added on the service's Environment tab; `render.yaml` fixed to declare them on the service. |
+| 2026-12-07 | Redeploy | Live at `https://crm-backend-stg-cpyg.onrender.com` (the name without suffix belongs to another Render user). `/health/ready` 200, `/api/docs/` 200, admin banner shown, HTTP→HTTPS 301, HSTS/nosniff/DENY/COOP headers, CORS allows the Vercel origin and not others, `/api/v1/leads/` 401 without a token | Seed demo data next. |
