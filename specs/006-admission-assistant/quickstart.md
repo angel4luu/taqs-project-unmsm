@@ -13,6 +13,10 @@ PostgreSQL pytest configuration (`pyproject.toml`, `conftest.py`) and the databa
 
 ## Phase 0: independent preview
 
+> **Superseded (T056a, 2026-12-06).** The Django endpoint `POST /api/v1/ia/chat/` is now the only
+> implementation. `prototype/admission_assistant/` is kept only for presentations, until the
+> team decides to delete it. It is excluded from ruff and must not be deployed.
+
 ```bash
 python3 -m unittest discover -s prototype/admission_assistant -p 'test_*.py'
 python3 prototype/admission_assistant/server.py
@@ -177,6 +181,47 @@ docker compose exec web uv run python manage.py spectacular --validate --fail-on
 
 Expected: all pass on PostgreSQL, `apps/ia` coverage at least 80%, and generated OpenAPI includes
 the 006 contract. Automated tests use a fake Gemini adapter and make no external calls.
+
+**Result (T056, 2026-12-06):** all passed on PostgreSQL 16:
+- ruff check and format: clean.
+- Tests: 768 passed.
+- Coverage: 98% overall, 97% for `apps/ia` (threshold 80%).
+- Migration dry-run: no changes.
+- `spectacular --validate --fail-on-warn`: no warnings, and
+  `tests/contract/test_assistant_schema.py` confirms the 006 contract is in the generated schema.
+- `check --deploy` with production settings: no issues.
+- The FAQ quality set (`apps/ia/tests/fixtures/admission_questions.json`) scored 20/20 against
+  the approved seed facts, and all 10 attack prompts stayed on admissions.
+
+**Partial T057 (local only, 2026-12-06):** 100 sequential FAQ responses over HTTP on a
+development machine: median 19 ms, p95 21 ms, all ≤1 second. Still open:
+- the same measurement on the target environment (Render staging, feature 005);
+- the 100 live-model responses (≤6 s at p95) and the live outage and timeout runs, which need an
+  approved paid Gemini key (T052, T053).
+
+## Configuration reference (T051)
+
+All settings are environment variables (see `.env.example`); defaults keep Gemini off.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GEMINI_API_KEY` | empty | Key from a Gemini project **with active billing** (paid terms). Local `.env` or Render secret only; never in Git, the widget, screenshots, chat or a curl command. |
+| `ASSISTANT_GEMINI_ENABLED` | `false` | Technical switch. |
+| `ASSISTANT_GEMINI_APPROVED` | `false` | Records that ADR-0012's paid-project, privacy and transfer review (T052) and the constitution v1.2.0 approvals (T053) are done. Real calls need the key **and** both flags. |
+| `ASSISTANT_GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model id. Changing it keeps the same monthly cap row. |
+| `ASSISTANT_GEMINI_TIMEOUT_SECONDS` | `8` | Provider deadline; on timeout the FAQ answers. |
+| `ASSISTANT_GEMINI_MAX_OUTPUT_TOKENS` | `400` | Output bound, also used for the cost reservation. |
+| `ASSISTANT_MONTHLY_CAP_USD` | `5.00` | UTC-month spend cap shared by all Gemini models. |
+| `ASSISTANT_INPUT_USD_PER_MTOK` / `ASSISTANT_OUTPUT_USD_PER_MTOK` | `0.50` / `2.00` | Conservative paid-tier prices per million tokens; recheck against the current price list (T052). |
+| `ASSISTANT_DEMO_CYCLE_CODES` | `2027-I` | Cycle codes whose catalog dates are demo data and are labelled as such. |
+| `THROTTLE_ASSISTANT_MINUTE` / `THROTTLE_ASSISTANT_HOUR` | `10/min` / `60/hour` | Per-visitor limits. |
+
+- **FAQ mode** (default): no key needed; every answer has `fuente: faq`.
+- **Facts**: run `python manage.py seed_admission_facts`; it creates unapproved facts from official
+  UNMSM pages. A Director reviews each against its source and approves it in `/gestion/` →
+  *Datos de admisión*. Only active, approved facts are used. Monthly usage is read-only in
+  *Uso mensual del asistente*.
+- **CI**: never configure a live key. Tests force the gates closed and use a fake provider.
 
 ## 4. Live Gemini and widget acceptance
 

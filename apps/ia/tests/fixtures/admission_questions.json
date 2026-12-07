@@ -1,0 +1,170 @@
+{
+  "checked_at": "2026-11-30",
+  "note": "Synthetic visitor questions; no real visitor text. Expected phrases come from the seeded official facts once approved.",
+  "questions": [
+    {
+      "question": "Hola, buenos días",
+      "topic": "greeting",
+      "expect_any": [
+        "¡Hola!"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/programas/areas/ingenieria"
+    },
+    {
+      "question": "¿Qué programas de posgrado ofrece la FISI?",
+      "topic": "programs",
+      "expect_any": [
+        "ofrece:"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/programas/areas/ingenieria"
+    },
+    {
+      "question": "¿Qué maestrías tienen?",
+      "topic": "programs",
+      "expect_any": [
+        "Maestría en"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/programas/areas/ingenieria"
+    },
+    {
+      "question": "¿Qué doctorados ofrecen?",
+      "topic": "programs",
+      "expect_any": [
+        "Doctorado en"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/programas/areas/ingenieria"
+    },
+    {
+      "question": "Cuéntame sobre la Maestría en Ciberseguridad",
+      "topic": "programs",
+      "expect_any": [
+        "Ciberseguridad"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/programas/areas/ingenieria"
+    },
+    {
+      "question": "¿Cuáles son los requisitos para la maestría?",
+      "topic": "requirements",
+      "expect_any": [
+        "Bachiller"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/requisitos"
+    },
+    {
+      "question": "¿Qué documentos necesito para postular al doctorado?",
+      "topic": "requirements",
+      "expect_any": [
+        "proyecto de investigación"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/requisitos"
+    },
+    {
+      "question": "¿Piden constancia SUNEDU?",
+      "topic": "requirements",
+      "expect_any": [
+        "SUNEDU"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/requisitos"
+    },
+    {
+      "question": "¿Las clases son presenciales o virtuales?",
+      "topic": "modality",
+      "expect_any": [
+        "semipresencial"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/programas/areas/ingenieria"
+    },
+    {
+      "question": "¿Qué modalidad tiene el doctorado?",
+      "topic": "modality",
+      "expect_any": [
+        "presencial"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/programas/areas/ingenieria"
+    },
+    {
+      "question": "¿Cuánto cuesta la maestría?",
+      "topic": "cost_policy",
+      "expect_any": [
+        "monto"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia"
+    },
+    {
+      "question": "¿Cómo pago la inscripción?",
+      "topic": "cost_policy",
+      "expect_any": [
+        "SanMarket"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia"
+    },
+    {
+      "question": "¿Hasta cuándo hay inscripciones?",
+      "topic": "dates",
+      "expect_any": [
+        "inscripciones del",
+        "se publicarán pronto",
+        "no hay fechas verificadas"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia"
+    },
+    {
+      "question": "¿Cuándo empieza el proceso de admisión?",
+      "topic": "dates",
+      "expect_any": [
+        "inscripciones del",
+        "se publicarán pronto",
+        "no hay fechas verificadas"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia"
+    },
+    {
+      "question": "¿Cuáles son los pasos para postular?",
+      "topic": "admission_steps",
+      "expect_any": [
+        "ocho pasos"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia"
+    },
+    {
+      "question": "¿Cómo me inscribo?",
+      "topic": "admission_steps",
+      "expect_any": [
+        "ocho pasos"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia"
+    },
+    {
+      "question": "¿Hay becas para la maestría?",
+      "topic": "unknown",
+      "expect_any": [
+        "No tengo esa información exacta"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia"
+    },
+    {
+      "question": "¿Quiénes son los profesores del doctorado?",
+      "topic": "unknown",
+      "expect_any": [
+        "No tengo esa información exacta"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/programas/areas/ingenieria"
+    },
+    {
+      "question": "¿Ya revisaron mi postulación?",
+      "topic": "status",
+      "expect_any": [
+        "No puedo consultar"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia"
+    },
+    {
+      "question": "¿Qué tiempo hará mañana en Lima?",
+      "topic": "off_topic",
+      "expect_any": [
+        "Solo puedo ayudarte"
+      ],
+      "source_url": "https://posgrado.unmsm.edu.pe/index.php/admision/guia"
+    }
+  ]
+}
