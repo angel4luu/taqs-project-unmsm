@@ -128,3 +128,32 @@ for each one. It was generated with Node v24.14.1 and tsx v4.23.15 by a throwawa
 "No aceptó novedades" cannot appear with this model: the contribution of `acepta_promociones`
 for a lead without promotions stays under the 0.08 factor threshold. `test_features.py` covers
 that text directly.
+
+## Validation log (T050, 2026-12-07)
+
+Run over HTTP against `runserver` on a fresh database in the local PostgreSQL 16 container,
+with the non-secret values from `.env.example` (the local `.env` holds only the Gemini key, so
+Compose was not used). The production image was built separately (`docker build`): it installs
+scikit-learn 1.9.1, image size 616 MB.
+
+| Step | Result |
+|---|---|
+| Q1 no model | predictions and model card: 503 `model_unavailable` with the Spanish message; overview 200 with the 2027-I row, `interesados_esperados_al_cierre: null` |
+| Q2 seed | dry run wrote nothing; seed 4.1 s; second run skipped all 3 cycles; refused with `DEMO_DATA_ALLOWED=false`. History: 2025-II 1000 / 241 / 149, 24.1 %, 31.4 h · 2026-I 1000 / 262 / 174, 26.2 %, 29.9 h · 2026-II 1000 / 268 / 151, 26.8 %, 31.9 h, all `sintetico: true` (same counts as the frontend's `historico-demo.json`) |
+| Q3 training | train 2025-II + 2026-I (n 2000, rate 0.252), test 2026-II (n 1000, rate 0.268); ROC AUC: logistic regression 0.781, random forest 0.765, baseline 0.500; threshold 0.30; accuracy 0.716, precision 0.478, recall 0.649, F1 0.551; 25 ROC points; top variables `contactos_14d` +0.89, `log_horas_primera_respuesta` −0.49, `programa_orientacion` −0.46. Published in 2.2 s |
+| Q3 projection | after seeding: historical fraction 0.33 at 30.2 % of the calendar, 188 prospects expected at close |
+| Q4 predictions | 200 in 0.03 s; 62 leads keyed `PG-…`; 20 `postuló`, 8 `cerrado`, 34 open; ≤ 4 factors; closed leads without `provisional`; `abiertos == alta + media + baja`. A WhatsApp note changed the lead's factors on the next request |
+| Q5 access | anonymous 401 on all three; Director and Personal UPG 200 |
+| Q6 frontend | not run (T052) |
+
+**Observation, demo data**: `seed_demo_data` (001) creates the current cycle's leads at the
+moment it runs and logs their contacts right away. On a fresh seed every open lead is therefore
+under 14 days old: all are provisional, blended toward the training rate (all `media`), and the
+current cycle's median first response is 0.0 h. The rules are correct (they match `modelo.ts`);
+the demo looks flat until the leads age. Spreading the demo leads' dates over the past weeks
+(with `insert_historical_leads`) would make the "IA y Analítica" page more telling.
+
+**Quality gates (T051, 2026-12-07)**: ruff check and format clean; 975 tests pass, coverage 99 %
+(`apps/*`, migrations and tests excluded); `makemigrations --check` clean; `spectacular --validate
+--fail-on-warn` clean; `check --deploy` with production settings reports no issues once
+`ALLOWED_HOSTS` is set (W020 only when it is empty, as staging sets it).
