@@ -1,21 +1,32 @@
-"""Writes and business rules: fact approval and answer orchestration (later: budget).
+"""Writes and business rules: fact approval, answer orchestration and the monthly budget.
 
 No visitor text, answer text or identifier is logged or stored here (FR-010).
 """
 
+import datetime
 import logging
+import math
 import re
-import unicodedata
 from dataclasses import dataclass
+from decimal import ROUND_CEILING, Decimal
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
-from apps.ia.faq import INVITATION, faq_answer
-from apps.ia.models import AdmissionFact
-from apps.ia.providers import AnswerProvider, ProviderError, ProviderMessage, get_provider
+from apps.ia.faq import INVITATION, faq_answer, normalize
+from apps.ia.models import AdmissionFact, AssistantUsage
+from apps.ia.providers import (
+    AnswerProvider,
+    ProviderError,
+    ProviderMessage,
+    ProviderResult,
+    ProviderTimeout,
+    get_provider,
+)
 from apps.ia.selectors import PublicKnowledge, public_knowledge
 
 logger = logging.getLogger("apps.ia")
@@ -98,33 +109,126 @@ def revoke_admission_fact(fact: AdmissionFact, *, actor) -> AdmissionFact:
 
 
 def answer_chat(messages: list[dict]) -> ChatAnswer:
-    """One answer to a validated conversation (oldest first, final message from the visitor)."""
+    """One answer to a validated conversation (oldest first, final message from the visitor).
+
+    FAQ when the provider is off, over budget, failing or its output is unusable; `llm` only for
+    a validated model answer. Only aggregate counts are recorded (FR-007, FR-008, FR-010).
+    """
     knowledge = public_knowledge()
     provider = get_provider()
+    text, error = None, None
     if provider is not None:
-        text = answer_from_model(provider, messages, knowledge)
-        if text is not None:
-            return ChatAnswer(text, "llm")
+        text, error = answer_from_model(provider, messages, knowledge)
+    record_outcome("llm" if text else "faq", error=error)
+    if text:
+        return ChatAnswer(text, "llm")
     return ChatAnswer(faq_answer(messages, knowledge), "faq")
 
 
 def answer_from_model(
     provider: AnswerProvider, messages: list[dict], knowledge: PublicKnowledge
-) -> str | None:
-    """The guarded model answer, or None when the FAQ must answer instead."""
+) -> tuple[str | None, str | None]:
+    """`(answer, None)` for a usable model answer, else `(None, error category or None)`."""
+    system = system_instruction(knowledge)
     conversation = [ProviderMessage(m["role"], m["content"]) for m in messages]
+    reservation = reserve_budget(len(system) + sum(len(m.content) for m in conversation))
+    if reservation is None:
+        return None, None  # monthly cap reached: the FAQ answers until next month
     try:
-        result = provider.generate(system=system_instruction(knowledge), messages=conversation)
-    except ProviderError as exc:
-        logger.warning("assistant provider failed", extra={"category": type(exc).__name__})
-        return None
-    except Exception:  # noqa: BLE001 - a provider bug must never reach the visitor
-        logger.warning("assistant provider failed", extra={"category": "unexpected"})
-        return None
+        result = provider.generate(system=system, messages=conversation)
+    except ProviderTimeout:
+        settle_budget(reservation, None)
+        logger.warning("assistant provider failed", extra={"category": "timeout"})
+        return None, "timeout"
+    except Exception as exc:  # noqa: BLE001 - no provider failure may reach the visitor
+        settle_budget(reservation, None)
+        category = "provider" if isinstance(exc, ProviderError) else "unexpected"
+        logger.warning("assistant provider failed", extra={"category": category})
+        return None, "error"
+    settle_budget(reservation, result)
     answer = guard_answer(result.text, knowledge)
     if answer is None:
         logger.info("assistant answer rejected", extra={"category": "guard"})
-    return answer
+        return None, "error"
+    return answer, None
+
+
+# Monthly budget (FR-008, SC-007). Invariant: spent_usd + reserved_usd <= monthly cap, shared by
+# every Gemini model in the UTC month.
+
+MICRO = Decimal("0.000001")
+# Conservative: real Spanish text is closer to 4 characters per token.
+CHARS_PER_TOKEN = 2
+
+
+@dataclass(frozen=True)
+class Reservation:
+    usage_id: int
+    amount: Decimal
+
+
+def usage_month() -> datetime.date:
+    now = timezone.now().astimezone(datetime.UTC)
+    return datetime.date(now.year, now.month, 1)
+
+
+def estimate_cost(input_tokens: int, output_tokens: int) -> Decimal:
+    cost = (
+        Decimal(input_tokens) * settings.ASSISTANT_INPUT_USD_PER_MTOK
+        + Decimal(output_tokens) * settings.ASSISTANT_OUTPUT_USD_PER_MTOK
+    ) / Decimal(1_000_000)
+    return cost.quantize(MICRO, rounding=ROUND_CEILING)
+
+
+def _locked_month_row() -> AssistantUsage:
+    month = usage_month()
+    AssistantUsage.objects.get_or_create(month=month, provider=AssistantUsage.GEMINI)
+    return AssistantUsage.objects.select_for_update().get(
+        month=month, provider=AssistantUsage.GEMINI
+    )
+
+
+def reserve_budget(prompt_chars: int) -> Reservation | None:
+    """Reserve the worst-case cost of one call, or None when it would pass the monthly cap."""
+    amount = estimate_cost(
+        math.ceil(prompt_chars / CHARS_PER_TOKEN), settings.ASSISTANT_GEMINI_MAX_OUTPUT_TOKENS
+    )
+    with transaction.atomic():
+        usage = _locked_month_row()
+        if usage.spent_usd + usage.reserved_usd + amount > settings.ASSISTANT_MONTHLY_CAP_USD:
+            if usage.cap_reached_at is None:
+                usage.cap_reached_at = timezone.now()
+                usage.save(update_fields=["cap_reached_at", "updated_at"])
+                logger.warning("assistant monthly cap reached")
+            return None
+        usage.reserved_usd += amount
+        usage.save(update_fields=["reserved_usd", "updated_at"])
+    return Reservation(usage.pk, amount)
+
+
+def settle_budget(reservation: Reservation, result: ProviderResult | None) -> None:
+    """Move a reservation to the measured cost. Unknown usage keeps the full reservation."""
+    if result is None or result.input_tokens is None or result.output_tokens is None:
+        return
+    cost = estimate_cost(result.input_tokens, result.output_tokens)
+    with transaction.atomic():
+        usage = AssistantUsage.objects.select_for_update().get(pk=reservation.usage_id)
+        usage.reserved_usd = max(usage.reserved_usd - reservation.amount, Decimal(0))
+        usage.spent_usd += cost
+        usage.save(update_fields=["reserved_usd", "spent_usd", "updated_at"])
+
+
+COUNTERS = {"timeout": "timeout_count", "error": "error_count"}
+
+
+def record_outcome(source: str, *, error: str | None = None) -> None:
+    """Count one answer by source and error category. Nothing about the visitor is kept."""
+    month = usage_month()
+    AssistantUsage.objects.get_or_create(month=month, provider=AssistantUsage.GEMINI)
+    changes = {f"{source}_count": F(f"{source}_count") + 1}
+    if error:
+        changes[COUNTERS[error]] = F(COUNTERS[error]) + 1
+    AssistantUsage.objects.filter(month=month, provider=AssistantUsage.GEMINI).update(**changes)
 
 
 def system_instruction(knowledge: PublicKnowledge) -> str:
@@ -155,11 +259,6 @@ ADMISSION_WORDS = ("posgrado", "maestr", "doctor", "admision", "inscrip", "requi
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
 DIGITS = re.compile(r"\d+")
-
-
-def normalize(text: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", text.lower())
-    return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 
 def guard_answer(text: str, knowledge: PublicKnowledge) -> str | None:

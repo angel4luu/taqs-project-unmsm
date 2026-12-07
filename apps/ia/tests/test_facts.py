@@ -45,7 +45,7 @@ def test_topics_are_the_documented_set():
     }
 
 
-def test_director_group_can_edit_and_approve_but_not_delete_facts():
+def test_director_group_manages_facts_and_only_views_usage():
     from django.contrib.auth.models import Group
 
     def codenames(group):
@@ -53,7 +53,8 @@ def test_director_group_can_edit_and_approve_but_not_delete_facts():
         return set(perms.values_list("codename", flat=True))
 
     assert codenames("Director") == {
-        f"{action}_admissionfact" for action in ("add", "change", "view", "approve")
+        *(f"{action}_admissionfact" for action in ("add", "change", "view", "approve")),
+        "view_assistantusage",
     }
     assert codenames("Personal UPG") == set()
 

@@ -102,3 +102,37 @@ class AdmissionFact(models.Model):
     @property
     def is_public(self) -> bool:
         return self.active and self.approved_at is not None
+
+
+class AssistantUsage(models.Model):
+    """Aggregate Gemini usage for one UTC month, shared by every Gemini model. No visitor data."""
+
+    GEMINI = "gemini"
+
+    month = models.DateField("mes (UTC)", help_text="Primer día del mes en UTC.")
+    provider = models.CharField("proveedor", max_length=20, default=GEMINI)
+    reserved_usd = models.DecimalField(
+        "reservado (USD)", max_digits=12, decimal_places=6, default=0
+    )
+    spent_usd = models.DecimalField("gastado (USD)", max_digits=12, decimal_places=6, default=0)
+    llm_count = models.PositiveIntegerField("respuestas del modelo", default=0)
+    faq_count = models.PositiveIntegerField("respuestas de preguntas frecuentes", default=0)
+    error_count = models.PositiveIntegerField("errores del proveedor", default=0)
+    timeout_count = models.PositiveIntegerField("tiempos de espera agotados", default=0)
+    cap_reached_at = models.DateTimeField("tope alcanzado el", null=True, blank=True)
+    updated_at = models.DateTimeField("actualizado el", auto_now=True)
+
+    class Meta:
+        verbose_name = "uso mensual del asistente"
+        verbose_name_plural = "uso mensual del asistente"
+        ordering = ["-month"]
+        constraints = [
+            models.UniqueConstraint(fields=["month", "provider"], name="ia_usage_month_provider"),
+            models.CheckConstraint(
+                condition=Q(reserved_usd__gte=0) & Q(spent_usd__gte=0),
+                name="ia_usage_amounts_not_negative",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.provider} {self.month:%Y-%m}"

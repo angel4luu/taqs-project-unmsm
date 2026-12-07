@@ -6,7 +6,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from apps.ia.models import AdmissionFact
+from apps.ia.models import AdmissionFact, AssistantUsage
 from apps.ia.services import (
     approve_admission_fact,
     revoke_admission_fact,
@@ -74,3 +74,30 @@ class AdmissionFactAdmin(admin.ModelAdmin):
         for fact in queryset:
             revoke_admission_fact(fact, actor=request.user)
         self.message_user(request, "Aprobación retirada.", messages.SUCCESS)
+
+
+@admin.register(AssistantUsage)
+class AssistantUsageAdmin(admin.ModelAdmin):
+    """Aggregate monthly Gemini usage across all models. Read-only; no visitor-level detail."""
+
+    list_display = (
+        "month",
+        "provider",
+        "llm_count",
+        "faq_count",
+        "error_count",
+        "timeout_count",
+        "spent_usd",
+        "reserved_usd",
+        "cap_reached_at",
+    )
+    readonly_fields = list_display + ("updated_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

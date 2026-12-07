@@ -128,6 +128,22 @@ Note: the 48 KiB limit counts bytes. A client that escapes every accented charac
 `\u00e1` (Python's `json.dumps` default) sends about 6 bytes per character, so the same
 conversation would be about 115 KB and be refused. The widget sends raw UTF-8.
 
+**US2 validation (T038, 2026-12-06):** On PostgreSQL, the full suite passed twice (687 tests;
+`apps/ia` coverage 98%). The fake-provider tests cover each failure: missing key and each closed
+gate (no network call), timeout, provider error, unexpected exception, empty, English or
+off-topic output, and cap exhaustion. Each returns `fuente: faq` with no provider detail and
+updates only aggregate counters. With the cap at zero the provider is never called and
+`cap_reached_at` is set. Twelve concurrent threads on one PostgreSQL row got exactly five
+reservations under a five-call cap, so `spent_usd + reserved_usd` never exceeded it. A model
+change mid-month shares the same row, and a new UTC month starts a new one. Over HTTP, after a
+superuser approved the five seeded facts: greeting, doctorates (catalog), maestría requirements,
+the doctorate follow-up, cost policy (no amount), modality, the eight admission steps,
+demo-labelled 2027-I dates, scholarships (admitted unknown), application status (no lookup)
+and an off-topic question all returned the expected `faq` answer ending with the form
+invitation. Before approval, the same questions said no approved information was available.
+This run found and fixed a bug: the doctorate requirements fact mentions "grado de Maestro",
+which had matched maestría questions.
+
 ## 3. Automated gates
 
 ```bash
