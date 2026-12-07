@@ -1,6 +1,6 @@
 # ADR-0013: Spanish field names where the frontend owns the response shape
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-07)
 - **Date:** 2026-12-06
 - **Deciders:** UPG/FISI project team (accepted with the feature 002 pull request)
 

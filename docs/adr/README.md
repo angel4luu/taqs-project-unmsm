@@ -23,4 +23,4 @@ Short records of significant architecture decisions, in the [Michael Nygard form
 | [0010](0010-staff-api-jwt.md) | Staff API authentication with JWT (8-hour access token) | Accepted |
 | [0011](0011-hosting-render.md) | Hosting on Render | Accepted |
 | [0012](0012-public-admission-assistant.md) | Public admission assistant provider and data handling | Accepted |
-| [0013](0013-spanish-field-names-for-frontend-owned-shapes.md) | Spanish field names where the frontend owns the response shape | Proposed |
+| [0013](0013-spanish-field-names-for-frontend-owned-shapes.md) | Spanish field names where the frontend owns the response shape | Accepted |
