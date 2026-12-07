@@ -24,3 +24,4 @@ Short records of significant architecture decisions, in the [Michael Nygard form
 | [0011](0011-hosting-render.md) | Hosting on Render | Accepted |
 | [0012](0012-public-admission-assistant.md) | Public admission assistant provider and data handling | Accepted |
 | [0013](0013-spanish-field-names-for-frontend-owned-shapes.md) | Spanish field names where the frontend owns the response shape | Accepted |
+| [0014](0014-free-demo-staging.md) | Free demo staging, with email through the Gmail API and no cron job | Proposed |

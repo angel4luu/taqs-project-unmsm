@@ -50,15 +50,15 @@ Delivered in reviewable increments.
 
 ## 003-notifications (Sprint 2–3)
 
-- **Status:** implemented locally; Render cron wiring belongs to 005.
+- **Status:** implemented locally and merged; staging integration belongs to 005.
 - Email adapter, `Lead.confirmation_sent_at`, and the **confirmation email** to web registrants
   (on_commit, with retry).
 - **Daily reminder digest**: unattended leads (> 48 h in `new`), stale leads, and follow-ups due
   or overdue.
-- `run_scheduled_jobs` command for the single Render cron job (ADR-0011).
-- For 005: set `render.yaml` cron to `*/15 * * * *` running
-  `python manage.py run_scheduled_jobs`; configure provider `EMAIL_URL` and a non-empty
-  `EMAIL_ALLOWED_RECIPIENTS` on staging before enabling real email delivery.
+- `run_scheduled_jobs` command for retry and once-daily digests. On free staging it is run
+  manually from a team machine; there is no cron job (ADR-0014, Proposed).
+- For 005: configure `EMAIL_BACKEND=apps.notifications.backends.GmailAPIBackend` and a non-empty
+  `EMAIL_ALLOWED_RECIPIENTS` before enabling demo email delivery.
 - **Done when:** a local registration delivers a confirmation email to Mailpit, and running the
   scheduler command by hand sends the right digest once per day.
 
@@ -71,13 +71,17 @@ Delivered in reviewable increments.
 
 ## 005-mvp-staging-release (Sprint 3)
 
-- **Deploy rehearsal on day 1 of Sprint 3**: Render workspace, `render.yaml` (web service,
-  Postgres 16, cron job, environment group), secrets, auto-deploy after checks pass, `virginia`
-  region.
-- Vercel production and preview origins in CORS. Turnstile hostnames. Frontend
+- **Status:** local implementation underway; deploy rehearsal, browser checks, training and
+  tear-down remain manual.
+- **Deploy rehearsal:** free Render web service, free Postgres 16 and an environment group in
+  `virginia`, declared in `render.yaml`; auto-deploy after checks pass. There is **no cron job**
+  on staging. Run scheduler commands manually against the database's external URL from a team
+  machine ([runbook](../operations/staging-runbook.md)).
+- Gmail API backend over HTTPS through `EMAIL_BACKEND`, with approved recipient allow-list.
+- Vercel production and scoped preview origins in CORS; Turnstile on the production hostname. Frontend
   `NEXT_PUBLIC_API_URL`.
 - An "Entorno de demostración" banner in the admin, and demo data loaded with `seed_demo_data`.
-  Plan the free Postgres's 30-day expiry (reseed or upgrade).
+  Plan the free Postgres's 30-day expiry and reseed if needed.
 - End-to-end test of the full flow on staging with the frontend in API mode, a security
   checklist (`check --deploy`, headers, CORS, token lifetime), and a load smoke test of the
   registration endpoint on a warm service.
